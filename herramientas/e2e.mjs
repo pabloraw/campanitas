@@ -139,6 +139,34 @@ try {
   await hasta('20 otra vez', () => tele.vista.jugadores.length === 20);
   await foto(tele, '03-nombres');
   await foto(estrella, '03-nombres');
+
+  paso('Tamaño de la baraja: recomendado, elegir a mano y volver');
+  const ajustes = estrella.page.locator('.ajustes');
+  await ajustes.getByText('Recomendado para 20 jugadores: 40').waitFor();
+  await ajustes.getByText('61 campanitas para ganar').waitFor();
+  await ajustes.getByText('Duración aproximada: 30 minutos').waitFor();
+  await pulsar(estrella, 'Más palabras');
+  await hasta('44 palabras', () => tele.vista.config.cartas === 44);
+  await ajustes.getByText('67 campanitas para ganar').waitFor();
+  await ajustes.getByRole('button', { name: 'Usar 40' }).waitFor();
+  /** Captura de la configuración a los dos anchos, sin que nada se salga de lado. */
+  const configuracion = async (nombre) => {
+    for (const [ancho, alto] of [[375, 812], [320, 568]]) {
+      await estrella.page.setViewportSize({ width: ancho, height: alto });
+      await ajustes.locator('.tamano').scrollIntoViewIfNeeded();
+      const fuera = await estrella.page.locator('.cuerpo').evaluate((c) => c.scrollWidth - c.clientWidth);
+      assert.ok(fuera <= 0, `la configuración se sale ${fuera}px a ${ancho}`);
+      await foto(estrella, `${nombre}-${ancho}`);
+      if (CAPTURAS) {
+        await ajustes.screenshot({ path: join(CAPTURAS, `${nombre}-panel-${ancho}.png`) });
+      }
+    }
+    await estrella.page.setViewportSize({ width: 375, height: 812 });
+  };
+  await configuracion('03-ajuste-a-mano');
+  await ajustes.getByRole('button', { name: 'Usar 40' }).click();
+  await hasta('de vuelta al recomendado', () => tele.vista.config.cartas === 40 && !tele.vista.config.cartasManual);
+  await configuracion('03-ajuste-recomendado');
   await estrella.page.locator('.ajustes button', { hasText: /^30$/ }).click();
   await hasta('turnos de 30', () => tele.vista.config.segundos === 30);
 

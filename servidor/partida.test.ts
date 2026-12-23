@@ -5,7 +5,7 @@ import { personaDeTurno } from '../compartido/maquina.ts';
 import { banco } from './pruebas.ts';
 
 /** Partida entera pulsando al azar, con cortes de móvil, pausas, correcciones y reinicios. */
-function jugar(n: number, cartas: 40 | 60) {
+function jugar(n: number, cartas: number) {
   const b = banco(n);
   const dado = () => b.azar();
   const segundos = ([30, 40, 60] as const)[n % 3]!;
@@ -67,11 +67,14 @@ function jugar(n: number, cartas: 40 | 60) {
   return visto;
 }
 
-for (const cartas of [40, 60] as const)
+const TAMANOS = Array.from({ length: 11 }, (_, i) => 20 + i * 4);
+
+for (const cartas of TAMANOS)
   test(`partidas completas de ${cartas} con semillas aleatorias, sin pérdidas ni fugas`, () => {
     const base = Number(process.env.SEMILLA ?? Math.floor(Math.random() * 1e9));
     const total = { reinicios: 0, cortes: 0, correcciones: 0 };
-    for (let i = 0; i < 40; i++) {
+    // Las dos medidas grandes llevan más partidas; el resto basta con unas pocas.
+    for (let i = 0; i < (cartas === 40 || cartas === 60 ? 40 : 12); i++) {
       try {
         const v = jugar(base + i, cartas);
         for (const k of Object.keys(total) as (keyof typeof total)[]) total[k] += v[k];
@@ -80,11 +83,12 @@ for (const cartas of [40, 60] as const)
         throw e;
       }
     }
-    assert.ok(total.reinicios && total.cortes && total.correcciones, JSON.stringify(total));
+    if (cartas === 40 || cartas === 60)
+      assert.ok(total.reinicios && total.cortes && total.correcciones, JSON.stringify(total));
   });
 
 test('empate exacto: llegan los dos', () => {
-  for (const cartas of [40, 60] as const) {
+  for (const cartas of TAMANOS) {
     const b = banco(cartas);
     b.empezar(6, cartas, 60);
     while (b.estado.fase !== 'final') {
@@ -99,9 +103,9 @@ test('empate exacto: llegan los dos', () => {
 });
 
 /** Un equipo acierta casi todo y el otro nada, hasta el turno en que se alcanza la meta. */
-function hastaLaMeta() {
+function hastaLaMeta(cartas = 40) {
   const b = banco(3);
-  b.empezar();
+  b.empezar(6, cartas);
   const lider = b.estado.turno!.equipo;
   for (let i = 0; i < 100 && !(b.estado.fase === 'resumen' && b.estado.motivoResumen === 'meta'); i++) {
     if (b.estado.fase === 'resumen') b.confirmar();
@@ -114,13 +118,16 @@ function hastaLaMeta() {
 }
 
 test('llegar a la meta acaba el turno y se gana al confirmar', () => {
-  const { b, lider } = hastaLaMeta();
-  assert.equal(b.estado.puntos[lider], 61);
-  b.confirmar();
-  assert.equal(b.estado.fase, 'final');
-  assert.equal(b.estado.ganador, lider);
-  b.hacer({ tipo: 'partida.otra' }, 'estrella');
-  assert.equal(b.estado.fase, 'reparto');
+  for (const [cartas, meta] of [[20, 31], [32, 49], [40, 61], [52, 79], [60, 91]] as const) {
+    const { b, lider } = hastaLaMeta(cartas);
+    assert.equal(b.estado.puntos[lider], meta);
+    b.confirmar();
+    assert.equal(b.estado.fase, 'final');
+    assert.equal(b.estado.ganador, lider);
+    b.hacer({ tipo: 'partida.otra' }, 'estrella');
+    assert.equal(b.estado.fase, 'reparto');
+    assert.equal(b.estado.config.cartas, cartas);
+  }
 });
 
 test('una corrección revierte la llegada a la meta', () => {
@@ -345,7 +352,7 @@ test('anfitrión, errores solo a quien envía y mensajes basura sin caídas', ()
     for (const e of [b.tele, b.moviles.hoguera]) b.partida.recibir(e, crudo);
   assert.equal(b.estado.fase, 'apuntando');
   assert.equal(b.estado.jugadores.length, 1);
-  assert.deepEqual(b.estado.config, { cartas: 40, segundos: 40 });
+  assert.deepEqual(b.estado.config, { cartas: 24, cartasManual: false, segundos: 40 });
   b.partida.desconectar(b.moviles.hoguera);
   assert.ok(b.vista('estrella').puedeTomarAnfitrion);
   b.hacer({ tipo: 'anfitrion.tomar' }, 'estrella');

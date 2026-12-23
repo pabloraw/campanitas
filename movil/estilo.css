@@ -236,6 +236,39 @@ input::placeholder { color: #8a7458; font-weight: 500; }
   font-size: 1.5rem;
 }
 .opciones button[aria-pressed='true'] { background: var(--oro); border-color: #fff1c4; color: var(--tinta); text-shadow: none; }
+.ajustes { text-align: center; }
+.tamano legend { font-size: 1.5rem; }
+.selector { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.selector button {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  border: 3px solid var(--oro);
+  background: rgb(0 0 0 / 0.45);
+  color: var(--marfil);
+  font-weight: 800;
+  font-size: 3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.selector button:disabled { opacity: 0.35; cursor: default; }
+.selector output { flex: 1; font: 800 4rem/1 var(--fuente-texto); color: var(--oro-claro); font-variant-numeric: tabular-nums; }
+.aconsejo { margin-top: 8px; font-size: var(--letra-s); font-weight: 700; line-height: 1.25; }
+.aconsejo.elegido { padding: 6px 8px; border-radius: 14px; background: var(--oro); color: var(--tinta); text-shadow: none; }
+.volver {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 6px;
+  border-radius: 14px;
+  border: 3px solid var(--oro);
+  background: rgb(0 0 0 / 0.45);
+  color: var(--oro-claro);
+  font-weight: 800;
+  font-size: 1.35rem;
+}
+.resumen-ajuste { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; font-size: var(--letra-s); }
+.resumen-ajuste strong { font-size: 1.3rem; color: var(--oro-claro); }
 
 /* Equipos */
 .equipo h2 { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--estrella-oscuro); font-size: 1.3rem; margin-bottom: 8px; }

@@ -124,7 +124,7 @@ export function Apuntar({ v, enviar, aviso }: Props<'apuntar'> & { aviso: { text
             ))}
           </ul>
         )}
-        <Ajustes config={v.config} enviar={enviar} />
+        <Ajustes v={v} enviar={enviar} />
       </div>
       <div class="pie">
         <Boton disabled={n < MIN_JUGADORES} onPulsar={() => enviar({ tipo: 'jugadores.listo' })}>
@@ -147,7 +147,7 @@ export function Reparto({ v, enviar }: Props<'reparto'>) {
     >
       <h1>Los equipos</h1>
       <Equipos v={v} />
-      <Ajustes config={v.config} enviar={enviar} />
+      <Ajustes v={v} enviar={enviar} />
       <Boton clase="madera" onPulsar={() => enviar({ tipo: 'reparto.volver' })}>Cambiar los nombres</Boton>
     </Pantalla>
   );

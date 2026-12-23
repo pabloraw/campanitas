@@ -1,6 +1,14 @@
 // Formato de baraja.json. El archivo lo lee SOLO el servidor: no importarlo desde tele/ ni movil/.
+import { MIN_CARTAS, PASO_CARTAS } from './constantes.ts';
+
 export interface Baraja { categorias: { nombre: string; palabras: string[] }[] }
 export interface Palabra { id: number; texto: string; categoria: string }
+
+/** Mayor tamaño de partida posible: el mismo número de cada categoría, en múltiplos de 4. */
+export function maxCartas(b: Baraja): number {
+  const menor = Math.min(...b.categorias.map((c) => c.palabras.length));
+  return Math.floor((menor * b.categorias.length) / PASO_CARTAS) * PASO_CARTAS;
+}
 
 /** Valida el JSON y devuelve la baraja limpia. Lanza un Error con un mensaje para una persona. */
 export function validarBaraja(datos: unknown): Baraja {
@@ -20,6 +28,8 @@ export function validarBaraja(datos: unknown): Baraja {
     }
     return { nombre: c.nombre, palabras };
   });
-  if (vistas.size < 20) throw new Error('baraja.json: hacen falta al menos 20 palabras distintas.');
-  return { categorias };
+  const baraja = { categorias };
+  if (maxCartas(baraja) < MIN_CARTAS)
+    throw new Error(`baraja.json: con ${categorias.length} categorías hacen falta al menos ${Math.ceil(MIN_CARTAS / categorias.length)} palabras distintas en cada una.`);
+  return baraja;
 }

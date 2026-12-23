@@ -1,8 +1,8 @@
 // Orquestador de la partida: estado, reloj, puestos de los móviles y envío de vistas.
 // Sin red ni disco: todo entra por `Dependencias`, así las pruebas usan reloj y azar propios.
-import type { Baraja } from '../compartido/baraja-tipos.ts';
+import { maxCartas, type Baraja } from '../compartido/baraja-tipos.ts';
 import { EQUIPOS, PAUSA_POR_DESCONEXION_MS, PROTOCOLO, SIN_SENAL_MS, type Equipo } from '../compartido/constantes.ts';
-import { aplicar, avanzar, instantanea, pausarPorDesconexion, restanteTurno, type Resultado } from '../compartido/maquina.ts';
+import { ajustarConfig, aplicar, avanzar, instantanea,pausarPorDesconexion, restanteTurno, type Resultado } from '../compartido/maquina.ts';
 import { leerMensajeCliente, type MensajeCliente, type MensajeServidor } from '../compartido/mensajes.ts';
 import type { Estado, Evento } from '../compartido/tipos.ts';
 import { vistaMovil, vistaTele, type ConexionTele } from '../compartido/vistas.ts';
@@ -44,7 +44,8 @@ export interface Partida {
 }
 
 export function crearPartida(dep: Dependencias): Partida {
-  let estado = dep.estado;
+  const max = maxCartas(dep.baraja);
+  let estado = ajustarConfig(dep.estado, max);
   const fichas = new Map<Enlace, Ficha>();
   const puestos: Record<Equipo, Enlace | null> = { estrella: null, hoguera: null };
   const sinMovilDesde: Record<Equipo, number> = { estrella: dep.ahora(), hoguera: dep.ahora() };
@@ -67,7 +68,7 @@ export function crearPartida(dep: Dependencias): Partida {
   }
 
   function enviarVista(enlace: Enlace, ficha: Ficha, eventos: Evento[]) {
-    const env = { ahora: dep.ahora(), conectados: conectados() };
+    const env = { ahora: dep.ahora(), conectados: conectados(), maxCartas: max };
     if (ficha.rol === 'tele') enviar(enlace, { t: 'vista', vista: vistaTele(estado, env, dep.conexion()), eventos });
     else if (puestos[ficha.equipo!] === enlace)
       enviar(enlace, { t: 'vista', vista: vistaMovil(estado, ficha.equipo!, env), eventos });

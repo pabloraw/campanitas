@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import type { MensajeServidor } from '../compartido/mensajes.ts';
+import { estadoInicial } from '../compartido/maquina.ts';
 import { cargar } from './persistencia.ts';
 import { baraja } from './pruebas.ts';
 import { ipsLocales } from './red.ts';
@@ -149,6 +150,23 @@ test('archivo corrupto: se aparta y se usa la copia anterior o se empieza de cer
     writeFileSync(join(dir, 'partida.anterior.json'), '');
     assert.equal(cargar(dir).estado, null);
   }
+});
+
+test('una partida guardada con el formato anterior arranca y enseña el ajuste', async (t) => {
+  const raiz = carpeta();
+  t.after(() => rmSync(raiz, { recursive: true }));
+  mkdirSync(join(raiz, 'estado'));
+  const jugadores = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, nombre: `P${i}` }));
+  writeFileSync(join(raiz, 'estado/partida.json'), JSON.stringify({
+    ...estadoInicial(), fase: 'apuntando', anfitrion: 'estrella', config: { cartas: 40, segundos: 40 }, jugadores, siguienteJugador: 13,
+  }));
+  const s = await arrancar(raiz);
+  t.after(() => s.cerrar());
+  const a = await cliente(s, { rol: 'movil', equipo: 'estrella', clienteId: 'a' });
+  const m = await a.esperar((x) => x.t === 'vista');
+  assert.deepEqual(m.vista.config, { cartas: 24, cartasManual: false, segundos: 40 });
+  assert.equal(m.vista.ajuste.meta, 37);
+  assert.deepEqual(s.avisos, []);
 });
 
 test('IPs: fuera Docker, VPN y puentes; primero la wifi', () => {

@@ -1,8 +1,8 @@
 // Máquina de estados pura. Solo la usa el servidor. No muta el estado recibido.
-import type { Baraja } from './baraja-tipos.ts';
+import { maxCartas, type Baraja } from './baraja-tipos.ts';
 import {
   BLOQUEO_SERVIDOR_MS, CONFIG_INICIAL, CUENTA_ATRAS_MS, EQUIPOS, MAX_JUGADORES, MAX_NOMBRE,
-  MIN_JUGADORES, OPCIONES_CARTAS, OPCIONES_SEGUNDOS, metaPara, otroEquipo,
+  MIN_JUGADORES, OPCIONES_SEGUNDOS, cartasRecomendadas, cartasValidas, metaPara, otroEquipo,
 } from './constantes.ts';
 import type { Accion, Equipo, Estado, Evento, Ronda, Turno } from './tipos.ts';
 
@@ -118,6 +118,24 @@ export function instantanea(s: Estado, ahora: number): Estado {
   return s.turno ? { ...s, turno: { ...s.turno, restanteMs: restanteTurno(s, ahora) } } : s;
 }
 
+/** Sigue al recomendado salvo elección a mano; una elección que ya no quepa también vuelve a él. */
+function ajustarCartas(s: Estado, max: number) {
+  if (s.config.cartasManual && cartasValidas(s.config.cartas, max)) return;
+  s.config.cartas = cartasRecomendadas(s.jugadores.length, max);
+  s.config.cartasManual = false;
+}
+
+/**
+ * Pone al día la configuración de una partida guardada (también con el formato anterior, sin
+ * `cartasManual`, en el que 40 era lo de serie). Con las palabras ya repartidas no toca nada.
+ */
+export function ajustarConfig(guardado: Estado, max: number): Estado {
+  const s = structuredClone(guardado);
+  s.config.cartasManual ??= s.config.cartas !== 40;
+  if (['bienvenida', 'apuntando', 'reparto'].includes(s.fase)) ajustarCartas(s, max);
+  return s;
+}
+
 /** Al arrancar con una partida guardada: un turno en marcha vuelve en pausa. */
 export function restaurar(guardado: Estado): Estado {
   if (guardado.fase !== 'turno' && guardado.fase !== 'cuenta') return guardado;
@@ -181,7 +199,12 @@ function aplicarAccion(previo: Estado, a: Accion, equipo: Equipo, ctx: Contexto)
         return;
       case 'config':
         if (!esAnfitrion || (s.fase !== 'apuntando' && s.fase !== 'reparto')) return false;
-        if (a.cartas !== undefined && OPCIONES_CARTAS.includes(a.cartas)) s.config.cartas = a.cartas;
+        if (a.cartas !== undefined) {
+          const max = maxCartas(ctx.baraja);
+          if (!cartasValidas(a.cartas, max)) return 'Ese número de palabras no vale.';
+          s.config.cartas = a.cartas;
+          s.config.cartasManual = a.cartas !== cartasRecomendadas(s.jugadores.length, max);
+        }
         if (a.segundos !== undefined && OPCIONES_SEGUNDOS.includes(a.segundos)) s.config.segundos = a.segundos;
         return;
       case 'jugador.anadir': {
@@ -190,6 +213,7 @@ function aplicarAccion(previo: Estado, a: Accion, equipo: Equipo, ctx: Contexto)
         const v = nombreValido(a.nombre);
         if (typeof v === 'string') return v;
         s.jugadores.push({ id: s.siguienteJugador++, nombre: v.nombre });
+        ajustarCartas(s, maxCartas(ctx.baraja));
         return;
       }
       case 'jugador.corregir': {
@@ -204,6 +228,7 @@ function aplicarAccion(previo: Estado, a: Accion, equipo: Equipo, ctx: Contexto)
       case 'jugador.borrar':
         if (!esAnfitrion || s.fase !== 'apuntando') return false;
         s.jugadores = s.jugadores.filter((j) => j.id !== a.id);
+        ajustarCartas(s, maxCartas(ctx.baraja));
         return;
       case 'jugadores.listo':
         if (!esAnfitrion || s.fase !== 'apuntando') return false;
@@ -221,13 +246,13 @@ function aplicarAccion(previo: Estado, a: Accion, equipo: Equipo, ctx: Contexto)
       case 'partida.empezar': {
         if (!esAnfitrion || s.fase !== 'reparto') return false;
         limpiarPartida();
-        const porCategoria = Math.ceil(s.config.cartas / ctx.baraja.categorias.length);
-        let id = 1;
-        s.palabras = ctx.baraja.categorias
-          .flatMap((c) => mezclar(c.palabras, ctx.azar).slice(0, porCategoria)
-            .map((texto) => ({ id: 0, texto, categoria: c.nombre })))
-          .slice(0, s.config.cartas)
-          .map((p) => ({ ...p, id: id++ }));
+        ajustarCartas(s, maxCartas(ctx.baraja));
+        const montones = ctx.baraja.categorias.map((c) => ({ nombre: c.nombre, palabras: mezclar(c.palabras, ctx.azar) }));
+        // Una de cada categoría por turno: siempre las mismas de cada una.
+        s.palabras = Array.from({ length: s.config.cartas }, (_, i) => {
+          const c = montones[i % montones.length]!;
+          return { id: i + 1, texto: c.palabras[Math.floor(i / montones.length)]!, categoria: c.nombre };
+        });
         s.rotacion = { estrella: 0, hoguera: 0 };
         nuevaRonda(1, ctx.azar() < 0.5 ? 'estrella' : 'hoguera');
         return;

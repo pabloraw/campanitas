@@ -30,7 +30,7 @@ function partida(semilla = 7) {
       p.estado = avanzar(p.estado, { ahora: p.ahora, azar }).estado;
       secreto(p.estado, p.ahora);
     },
-    empezar(jugadores = 5) {
+    empezar(jugadores = 19) { // 19 personas: 40 palabras
       p.hacer({ tipo: 'apuntar.reclamar' }, 'estrella');
       for (let i = 0; i < jugadores; i++) p.hacer({ tipo: 'jugador.anadir', nombre: `Persona ${i}` }, 'estrella');
       p.hacer({ tipo: 'jugadores.listo' }, 'estrella');
@@ -49,7 +49,7 @@ function partida(semilla = 7) {
 
 /** Ni la tele ni el rival reciben una palabra que no esté acertada. */
 function secreto(s: Estado, ahora: number) {
-  const env = { ahora, conectados };
+  const env = { ahora, conectados, maxCartas: 60 };
   const vistas: unknown[] = [vistaTele(s, env, conexion)];
   for (const e of EQUIPOS) if (s.turno?.equipo !== e) vistas.push(vistaMovil(s, e, env));
   const json = JSON.stringify(vistas);
@@ -59,7 +59,7 @@ function secreto(s: Estado, ahora: number) {
 
 test('baraja: 40 palabras, 10 por categoría, equipos equilibrados', () => {
   const p = partida();
-  p.empezar(7);
+  p.empezar(19);
   assert.equal(p.estado.palabras.length, 40);
   for (const c of baraja.categorias) assert.equal(p.estado.palabras.filter((x) => x.categoria === c.nombre).length, 10);
   assert.equal(Math.abs(p.estado.equipos.estrella.length - p.estado.equipos.hoguera.length), 1);
@@ -111,7 +111,7 @@ test('partida completa sin llegar a la meta: tres rondas y empate', () => {
     while (p.estado.fase === 'turno') p.hacer({ tipo: 'turno.acertar', seq: p.estado.turno!.seq }, e);
     p.hacer({ tipo: 'resumen.confirmar' }, e);
   }
-  // Cada turno vacía el mazo: se alterna E, R, E, así que el que empieza hace 80.
+  // Cada turno vacía el mazo: se alterna E, R, E.
   assert.equal(p.estado.fase, 'final');
   assert.notEqual(p.estado.ganador, null);
 });

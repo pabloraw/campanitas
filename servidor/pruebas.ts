@@ -124,7 +124,7 @@ export function banco(n = 1) {
       crear(s.turno ? { ...s, turno: { ...s.turno, ultimaPulsacion: 0 } } : s);
       b.conectar();
     },
-    empezar(jugadores = 6, cartas: 40 | 60 = 40, segundos: 30 | 40 | 60 = 40) {
+    empezar(jugadores = 6, cartas = 40, segundos: 30 | 40 | 60 = 40) {
       b.conectar();
       b.hacer({ tipo: 'apuntar.reclamar' }, 'estrella');
       for (let i = 0; i < jugadores; i++) b.hacer({ tipo: 'jugador.anadir', nombre: `Persona ${i}` }, 'estrella');

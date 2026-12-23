@@ -3,7 +3,8 @@
 import QRCode from 'qrcode';
 import { aplicar, avanzar, estadoInicial } from '../compartido/maquina.ts';
 import { vistaTele, type ConexionTele, type VistaTele } from '../compartido/vistas.ts';
-import { otroEquipo, type Equipo } from '../compartido/constantes.ts';
+import { metaPara, otroEquipo, type Equipo } from '../compartido/constantes.ts';
+import { maxCartas } from '../compartido/baraja-tipos.ts';
 import type { Accion, Estado, Evento } from '../compartido/tipos.ts';
 import type { EstadoConexion } from '../compartido/cliente.ts';
 
@@ -54,7 +55,7 @@ export async function arrancarDemo(
     pendientes.push(...r.eventos);
   };
   const emitir = () => {
-    alVista(vistaTele(s, { ahora: reloj, conectados: { ...conectados } }, conexion), pendientes, performance.now());
+    alVista(vistaTele(s, { ahora: reloj, conectados: { ...conectados }, maxCartas: maxCartas(BARAJA) }, conexion), pendientes, performance.now());
     pendientes = [];
   };
   const juega = () => s.turno!.equipo;
@@ -86,8 +87,9 @@ export async function arrancarDemo(
     if (estado === 'cuenta') return;
     pasarTiempo(3000);
     if (estado === 'final' || estado === 'empate') {
-      s.puntos[e] = estado === 'empate' ? 59 : 60;
-      s.puntos[o] = estado === 'empate' ? 60 : 47;
+      const meta = metaPara(s.palabras.length);
+      s.puntos[e] = meta - (estado === 'empate' ? 2 : 1);
+      s.puntos[o] = estado === 'empate' ? meta - 1 : Math.round(meta * 0.75);
       if (estado === 'empate') {
         acertar();
         s.mazo = [];

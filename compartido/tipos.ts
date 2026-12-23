@@ -79,7 +79,7 @@ export type Accion =
   // Solo anfitrión, salvo apuntar.reclamar y anfitrion.tomar
   | { tipo: 'apuntar.reclamar' }
   | { tipo: 'anfitrion.tomar' }
-  | { tipo: 'config'; cartas?: Config['cartas']; segundos?: Config['segundos'] }
+  | { tipo: 'config'; cartas?: number; segundos?: Config['segundos'] }
   | { tipo: 'jugador.anadir'; nombre: string }
   | { tipo: 'jugador.corregir'; id: number; nombre: string }
   | { tipo: 'jugador.borrar'; id: number }

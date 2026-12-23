@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { urlAsset, type NombreAsset } from '../compartido/assets.ts';
 import { restanteAhora } from '../compartido/cliente.ts';
-import { BLOQUEO_MOVIL_MS, EQUIPOS, type Config, OPCIONES_CARTAS, OPCIONES_SEGUNDOS, type Equipo } from '../compartido/constantes.ts';
+import { BLOQUEO_MOVIL_MS, EQUIPOS, MIN_JUGADORES, OPCIONES_SEGUNDOS, SEGUNDOS_RECOMENDADOS, type Equipo } from '../compartido/constantes.ts';
 import { NOMBRE_EQUIPO } from '../compartido/textos.ts';
 import type { Accion } from '../compartido/tipos.ts';
 import type { VistaMovil } from '../compartido/vistas.ts';
@@ -111,18 +111,38 @@ export function Equipos({ v, solo }: { v: VistaMovil; solo?: Equipo }) {
   );
 }
 
-export function Ajustes({ config, enviar }: { config: Config; enviar: (a: Accion) => void }) {
+export function Ajustes({ v, enviar }: { v: VistaMovil; enviar: (a: Accion) => void }) {
+  const { config, ajuste } = v;
+  const { cartas } = config;
+  const { recomendado, jugadores } = ajuste;
+  const pedir = (n: number) => enviar({ tipo: 'config', cartas: n });
   return (
     <div class="ajustes panel-madera">
-      <fieldset>
-        <legend>Cartas</legend>
-        <div class="opciones">
-          {OPCIONES_CARTAS.map((c) => (
-            <button type="button" key={c} aria-pressed={config.cartas === c} onClick={() => enviar({ tipo: 'config', cartas: c })}>
-              {c}
-            </button>
-          ))}
+      <fieldset class="tamano">
+        <legend>Palabras</legend>
+        <div class="selector">
+          <button type="button" aria-label="Menos palabras" disabled={cartas <= ajuste.minCartas} onClick={() => pedir(cartas - ajuste.paso)}>
+            −
+          </button>
+          <output aria-live="polite">{cartas}</output>
+          <button type="button" aria-label="Más palabras" disabled={cartas >= ajuste.maxCartas} onClick={() => pedir(cartas + ajuste.paso)}>
+            +
+          </button>
         </div>
+        {jugadores < MIN_JUGADORES ? (
+          <p class="aconsejo">El recomendado se calcula al apuntar jugadores</p>
+        ) : cartas === recomendado ? (
+          <p class="aconsejo elegido">Recomendado para {jugadores} jugadores: {recomendado}</p>
+        ) : (
+          <>
+            <p class="aconsejo">Recomendado para {jugadores} jugadores: {recomendado}</p>
+            <button type="button" class="volver" onClick={() => pedir(recomendado)}>Usar {recomendado}</button>
+          </>
+        )}
+        <p class="resumen-ajuste">
+          <strong>{ajuste.meta} campanitas para ganar</strong>
+          <span>Duración aproximada: {ajuste.minutos} minutos</span>
+        </p>
       </fieldset>
       <fieldset>
         <legend>Segundos por turno</legend>
@@ -133,6 +153,7 @@ export function Ajustes({ config, enviar }: { config: Config; enviar: (a: Accion
             </button>
           ))}
         </div>
+        <p class="aconsejo">Recomendado: {SEGUNDOS_RECOMENDADOS} segundos</p>
       </fieldset>
     </div>
   );

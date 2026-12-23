@@ -3,7 +3,7 @@
 Ante cada duda se ha elegido lo más sencillo y fiable. Lo escrito aquí es vinculante para todo el código.
 
 ## Reglas
-- **Meta**: `total × 3 / 2 + 1` aciertos (61 con 40 palabras, 91 con 60). Como el total de aciertos es par, si nadie llega el resultado solo puede ser empate exacto: llegan los dos juntos.
+- **Meta**: `total × 3 / 2 + 1` aciertos, según el tamaño elegido. Como el total de aciertos es par, si nadie llega el resultado solo puede ser empate exacto: llegan los dos juntos.
 - **Llegar a la meta a mitad de turno** acaba el turno y abre el resumen. La victoria solo es firme al confirmar el resumen: si se corrige un acierto y ya no se llega, la partida sigue.
 - **Fin de ronda**: igual. Si se agota la baraja, acaba el turno y se abre el resumen. Si al corregir vuelve alguna palabra, la ronda no ha terminado y sigue el otro equipo con ella.
 - **Corregir** en el resumen: solo se quitan (o se vuelven a poner) aciertos. Lo hace el móvil que ha jugado; el rival y la tele ven la lista de aciertos actualizada. Cada palabra quitada vuelve a la baraja.
@@ -14,7 +14,7 @@ Ante cada duda se ha elegido lo más sencillo y fiable. Lo escrito aquí es vinc
 - **Quién empieza**: equipo al azar en la primera ronda; después siempre se alternan, también entre rondas. Al acabarse una ronda, el tiempo sobrante se pierde.
 - **Turnos de personas**: cada equipo rota en su propio orden, sin reiniciarse entre rondas.
 - **Mínimo 4 jugadores**, máximo 40. Los equipos difieren como mucho en una persona. No se admiten nombres repetidos (se pide distinguirlos).
-- **Baraja de 40**: 10 al azar por categoría. De 60: todas.
+- **Baraja**: el mismo número de palabras de cada categoría, al azar (ver «Tamaño de la baraja configurable»).
 - **Dobles toques**: cada acción lleva el número de secuencia de la palabra, así un mensaje repetido no cuenta dos veces. Además, 400 ms de bloqueo en el móvil y 300 ms en el servidor.
 
 ## Conexión y pausas
@@ -47,7 +47,7 @@ Ante cada duda se ha elegido lo más sencillo y fiable. Lo escrito aquí es vinc
 
 ## Móviles
 - No suenan: solo vibran (Android; iOS no vibra). La campana sale por la tele.
-- Al borrar un nombre se confirma en la propia fila. Los ajustes (cartas y segundos) están bajo la lista de nombres y en el reparto.
+- Al borrar un nombre se confirma en la propia fila. Los ajustes (palabras y segundos) están bajo la lista de nombres y en el reparto.
 - Durante el turno propio no hay cabecera ni menú, para dejar todo el sitio a la palabra; «Pausa» está arriba a la derecha.
 
 ## Contrato (detalle en docs/CONTRATO.md)
@@ -56,7 +56,7 @@ Ante cada duda se ha elegido lo más sencillo y fiable. Lo escrito aquí es vinc
 - El anfitrión es el equipo, no el aparato. El móvil que juega puede pausar, y saltar a una persona ausente antes de empezar; el anfitrión puede volver a la lista de nombres (reiniciar).
 - El identificador de cada móvil vive en la pestaña (`sessionStorage`): recargar conserva el puesto, escanear de nuevo el QR toma el relevo.
 - La campana y el resto de sonidos salen solo por la tele.
-- Si alguien cambia `baraja.json` y quedan menos palabras, se juega con las que haya; si al final de la ronda 3 nadie llegó, gana quien tenga más aciertos (con 40 o 60 solo puede ser empate).
+- Si alguien cambia `baraja.json`, el tamaño máximo sale de la categoría más corta (con menos de 20 en total, no arranca).
 
 ## Tele
 - El botón grande «Empezar» solo tapa la portada. Si la partida avanza o se recarga a mitad, se ve el juego y queda un botón pequeño abajo a la derecha para recuperar sonido y pantalla completa.
@@ -79,7 +79,20 @@ Lo implementa el paso «baraja configurable», después de la integración 1.
 - Viene ya elegido el recomendado según los apuntados. Si cambian los jugadores se recalcula, salvo que el anfitrión lo haya cambiado a mano; siempre puede volver al recomendado.
 - **Turnos**: 30, 40 o 60 s, recomendado 40.
 - La pantalla de configuración muestra, y el servidor calcula: palabras, campanitas para ganar y duración aproximada, dicha como aproximada.
+- Al implementarlo: con un número impar de jugadores el empate de redondeo va hacia arriba (13 jugadores, 28). Elegir justo el recomendado cuenta como no haber elegido a mano, y vuelve a recalcularse solo.
+- Duración: cada palabra 3 veces, 5 aciertos cada 40 s y 30 s entre turnos, redondeado a 5 minutos (40 palabras y 40 s, unos 30 minutos). No está medida con gente.
+- Partida guardada con el formato anterior: un 40 pasa al recomendado (era lo de serie) y un 60 se respeta.
 
 ## Integración
 - Si un móvil lleva 4 s desconectado fuera de la portada, la tele enseña su QR en una esquina para volver a escanearlo.
 - `npm run e2e` juega una partida completa contra `npm start`, con estado temporal. Va rápido acertando seguido, sin variables de tiempo en el servidor; solo un turno de 30 s se deja vencer.
+
+## Salas y modo en línea (petición posterior; amplía el encargo)
+Varias familias deben poder jugar a la vez, cada una desde su casa, con una web pública. Lo implementa el paso «salas». Nadie despliega nada sin permiso expreso del usuario.
+- **Una sala por tele.** Cada sala tiene su partida, jugadores, baraja, reloj, estado y móviles, totalmente aislados. En el servidor, todo mensaje y evento queda dentro de su sala.
+- **Dos modos, el mismo código.** Casa (`npm start`, sin cambios para el usuario): una sala fija, mismas direcciones y sin código. En línea (`MODO=online`): al abrir la web en el ordenador de la tele, el único botón inicial crea la sala; la dirección pasa a llevar el código y recargar vuelve a la misma sala.
+- **Código de sala**: 6 caracteres sin los que se confunden (0/O, 1/I/L), al azar con `crypto`. Los QR ya lo llevan, nadie lo teclea. Si la sala no existe o ha caducado, pantalla clara con una sola acción. Abrir la portada en un móvil explica que hay que abrirla en el ordenador de la tele.
+- **Límites**: salas sin nadie conectado caducan a las 24 h; tope de salas y de conexiones por sala; límite de creación por IP; tamaño máximo de mensaje. Que una sala falle no afecta a las demás.
+- **Hosting**: un único proceso Node siempre encendido (previsto Render, plan gratuito). Nada de Vercel: sus conexiones pueden caer en instancias distintas y el estado necesitaría una base de datos externa. Se respetan `PORT` y la URL pública (`RENDER_EXTERNAL_URL` o cabeceras del proxy), hay `/salud`, y el servidor no abre navegador.
+- **Reinicio del hosting con disco efímero**: la tele guarda una copia de la partida CIFRADA y autenticada (AES-256-GCM, clave `CLAVE_RESPALDO` del servidor), ilegible para el navegador. Si al reconectar el servidor no conoce la sala, la restaura desde esa copia y queda en pausa. Es opcional: si se complica, fuera y se dice.
+- En línea hay HTTPS, así que funciona Wake Lock de verdad.

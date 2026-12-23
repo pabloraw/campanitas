@@ -4,10 +4,36 @@ export const EQUIPOS = ['estrella', 'hoguera'] as const;
 export type Equipo = (typeof EQUIPOS)[number];
 export const otroEquipo = (e: Equipo): Equipo => (e === 'estrella' ? 'hoguera' : 'estrella');
 
-export const OPCIONES_CARTAS = [40, 60] as const;
 export const OPCIONES_SEGUNDOS = [30, 40, 60] as const;
-export interface Config { cartas: (typeof OPCIONES_CARTAS)[number]; segundos: (typeof OPCIONES_SEGUNDOS)[number] }
-export const CONFIG_INICIAL: Config = { cartas: 40, segundos: 40 };
+export const SEGUNDOS_RECOMENDADOS = 40;
+
+/** Tamaño de la baraja: de MIN_CARTAS al máximo que dé baraja.json, de PASO_CARTAS en PASO_CARTAS. */
+export const MIN_CARTAS = 20;
+export const PASO_CARTAS = 4;
+export interface Config {
+  cartas: number;
+  /** true si el anfitrión ha elegido un número distinto del recomendado: ya no se recalcula solo. */
+  cartasManual: boolean;
+  segundos: (typeof OPCIONES_SEGUNDOS)[number];
+}
+
+export const cartasValidas = (n: unknown, max: number): n is number =>
+  Number.isInteger(n) && (n as number) >= MIN_CARTAS && (n as number) <= max && (n as number) % PASO_CARTAS === 0;
+
+/** 2 palabras por jugador, al múltiplo de 4 más cercano (los empates hacia arriba), entre 24 y 60. */
+export const cartasRecomendadas = (jugadores: number, max: number): number =>
+  Math.min(max, 60, Math.max(24, Math.round((jugadores * 2) / PASO_CARTAS) * PASO_CARTAS));
+
+/**
+ * Duración orientativa, redondeada a 5 minutos: cada palabra se juega 3 veces, se aciertan unas
+ * 5 cada 40 segundos y entre turno y turno se van unos 30 segundos.
+ */
+export function minutosAprox(cartas: number, segundos: number): number {
+  const turnos = (cartas * 3 * 8) / segundos;
+  return Math.round((turnos * (segundos + 30)) / 60 / 5) * 5;
+}
+
+export const CONFIG_INICIAL: Config = { cartas: cartasRecomendadas(0, 60), cartasManual: false, segundos: SEGUNDOS_RECOMENDADOS };
 
 export type Ronda = 1 | 2 | 3;
 export const MIN_JUGADORES = 4;

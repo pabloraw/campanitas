@@ -1,6 +1,8 @@
 // Lo que ve cada pantalla. El servidor envía SOLO estas vistas, nunca `Estado`.
 // Las marcas de tipo impiden meter una palabra sin revelar en la vista del rival o de la tele.
-import { type Equipo, type Config, type Ronda, metaPara } from './constantes.ts';
+import {
+  type Equipo, type Config, type Ronda, MIN_CARTAS, PASO_CARTAS, cartasRecomendadas, metaPara, minutosAprox,
+} from './constantes.ts';
 import { personaDeTurno, restanteTurno } from './maquina.ts';
 import type { Estado, Fase, Ganador, Jugador, MotivoResumen } from './tipos.ts';
 
@@ -19,10 +21,25 @@ export interface ConexionTele {
   publica: boolean;
 }
 
+/** Lo que necesita la pantalla de configuración. Lo calcula el servidor a partir de `config`. */
+export interface Ajuste {
+  minCartas: number;
+  maxCartas: number;
+  paso: number;
+  /** Según las personas apuntadas. */
+  recomendado: number;
+  jugadores: number;
+  /** Campanitas para ganar con `config.cartas`. */
+  meta: number;
+  /** Duración aproximada de la partida. */
+  minutos: number;
+}
+
 export interface VistaBase {
   revision: number;
   fase: Fase;
   config: Config;
+  ajuste: Ajuste;
   /** 0 antes de empezar */
   meta: number;
   palabrasTotal: number;
@@ -84,7 +101,12 @@ export type VistaMovil = VistaBase & {
 
 export type Vista = VistaTele | VistaMovil;
 
-export interface EntornoVista { ahora: number; conectados: Record<Equipo, boolean> }
+export interface EntornoVista {
+  ahora: number;
+  conectados: Record<Equipo, boolean>;
+  /** `maxCartas(baraja)`. */
+  maxCartas: number;
+}
 
 const texto = (s: Estado, id: number) => s.palabras.find((p) => p.id === id)!;
 
@@ -103,6 +125,15 @@ function base(s: Estado, env: EntornoVista): VistaBase {
     revision: s.revision,
     fase: s.fase,
     config: s.config,
+    ajuste: {
+      minCartas: MIN_CARTAS,
+      maxCartas: env.maxCartas,
+      paso: PASO_CARTAS,
+      recomendado: cartasRecomendadas(s.jugadores.length, env.maxCartas),
+      jugadores: s.jugadores.length,
+      meta: metaPara(s.config.cartas),
+      minutos: minutosAprox(s.config.cartas, s.config.segundos),
+    },
     meta: s.palabras.length ? metaPara(s.palabras.length) : 0,
     palabrasTotal: s.palabras.length,
     restantes: s.mazo.length,

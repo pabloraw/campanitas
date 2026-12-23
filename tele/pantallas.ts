@@ -96,7 +96,7 @@ function reparto(): Pantalla {
     el,
     portada: true,
     actualizar(v) {
-      texto(pie, `${v.config.cartas} palabras y turnos de ${v.config.segundos} segundos. Seguimos en el móvil.`);
+      texto(pie, `${v.config.cartas} palabras, ${v.ajuste.meta} campanitas para ganar y turnos de ${v.config.segundos} segundos`);
       const nueva = JSON.stringify(v.equipos);
       if (nueva === firma) return;
       firma = nueva;

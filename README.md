@@ -53,7 +53,10 @@ La partida se guarda sola. Se puede recargar cualquier pantalla o cerrar el jueg
 
 Los equipos se turnan y rota quien da las pistas. Las mismas palabras se juegan tres veces:
 describir, una sola palabra y mímica. Cada acierto es una campanita y un paso hacia el belén.
-Con 40 palabras se llega con 61 campanitas (con 60, con 91).
+
+Antes de empezar, en el móvil, se elige cuántas palabras (de 20 a 60, con los botones − y +) y los segundos
+por turno (30, 40 o 60). Viene puesto lo recomendado, 2 palabras por jugador entre 24 y 60, y la pantalla
+dice con cuántas campanitas se gana y cuánto durará más o menos.
 
 ## Para quien toque el código
 

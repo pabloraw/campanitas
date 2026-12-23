@@ -37,6 +37,8 @@ Vinculan `DECISIONES.md` y este archivo. Los tipos de `compartido/` mandan sobre
 
 **Baraja.** Leer `baraja.json` al arrancar con `validarBaraja`; si falla, mensaje claro y salir. La partida guardada lleva sus propias palabras.
 
+**Tamaño.** De `MIN_CARTAS` (20) a `maxCartas(baraja)` (la categoría más corta por el número de categorías; hoy 60), de 4 en 4. `config` lleva `{cartas, cartasManual, segundos}`. La acción `config` con un número no válido devuelve error y no cambia nada. Mientras `cartasManual` es false, la máquina pone el recomendado (`cartasRecomendadas`) al cambiar los jugadores. Al crear la partida, `ajustarConfig` pone al día lo guardado, también el formato sin `cartasManual`.
+
 **Estado.** Única copia en memoria, modificada solo con `compartido/maquina.ts`:
 - `aplicar(estado, accion, equipoDelSocket, {ahora: Date.now(), azar: Math.random, conectados, baraja})` devuelve `{estado, eventos, error?}`. El `error` va solo a quien lo envió.
 - Un temporizador en `estado.finEn` llama a `avanzar(estado, {ahora, azar})`.
@@ -74,12 +76,12 @@ cualquiera salvo bienvenida --partida.reiniciar (anfitrión)--> apuntando (conse
 
 ## Qué recibe cada pantalla
 
-Todas reciben `VistaBase`: fase, config, meta, palabras totales y restantes, ronda, puntos, equipos, turno (equipo, persona, número de pases), reloj, cuenta atrás, conectados, ganador. La tele añade `aciertosTurno` y `conexion`. El móvil añade `equipo`, `esAnfitrion`, `puedeTomarAnfitrion` y `pantalla`.
+Todas reciben `VistaBase`: fase, config, meta, palabras totales y restantes, ronda, puntos, equipos, turno (equipo, persona, número de pases), reloj, cuenta atrás, conectados, ganador y `ajuste` (`minCartas`, `maxCartas`, `paso`, `recomendado`, `jugadores`, `meta` y `minutos` para la configuración actual; `meta` de la vista sigue siendo 0 antes de empezar). Las pantallas pintan `ajuste`, no lo calculan. La tele añade `aciertosTurno` y `conexion`. El móvil añade `equipo`, `esAnfitrion`, `puedeTomarAnfitrion` y `pantalla`.
 
 | Fase | Tele | Móvil que juega (o anfitrión) | El otro móvil |
 |---|---|---|---|
 | bienvenida | portada y 2 QR | `bienvenida`: «Apuntar jugadores» | `bienvenida` |
-| apuntando | portada | `apuntar`: nombres, corregir, borrar, cartas y segundos, «Listo» | `esperar` |
+| apuntando | portada | `apuntar`: nombres, corregir, borrar, palabras (− y +) y segundos, «Listo» | `esperar` |
 | reparto | dos equipos | `reparto`: «Volver a barajar», «Empezar», volver, configuración | `esperar` |
 | explicacion | regla e ilustración | `explicacion` (`juega: true`): regla y «Entendido» | `explicacion`: regla |
 | preparado | carrera, quién da pistas | `preparado`: «Empezar turno», «No está, siguiente persona» | `preparado`: quién juega |
@@ -181,3 +183,4 @@ Ninguna imagen lleva texto. El pivote es el punto de apoyo en píxeles: pies en 
 ## Cambios
 
 - tele: `VistaTele` añade `jugadores` (la tele necesita los nombres durante el registro; `equipos` va vacío hasta el reparto). El servidor no cambia: usa `vistaTele`.
+- baraja configurable: `config.cartas` pasa a número y se añade `config.cartasManual`; desaparece `OPCIONES_CARTAS`; `VistaBase` añade `ajuste`; `EntornoVista` pide `maxCartas`.

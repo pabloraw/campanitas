@@ -22,7 +22,7 @@ export function esEstadoValido(x: unknown): x is Estado {
     if (s.turno && !Array.isArray(s.turno.aciertos)) return false;
     if (s.fase === 'turno' && !s.mazo.length) return false;
     // Si las vistas no se pueden construir, el estado no sirve.
-    const env = { ahora: 0, conectados: { estrella: false, hoguera: false } };
+    const env = { ahora: 0, conectados: { estrella: false, hoguera: false }, maxCartas: 60 };
     vistaTele(s, env, { enlaces: { estrella: { url: '', qr: '' }, hoguera: { url: '', qr: '' } }, ips: [], ip: '', publica: false });
     for (const e of EQUIPOS) vistaMovil(s, e, env);
     return true;
