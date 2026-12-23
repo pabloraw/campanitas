@@ -1,0 +1,62 @@
+# Campanitas
+
+Juego navideño de papelitos para dos equipos: una tele (el portátil) y un móvil por equipo.
+
+## Arrancar
+
+Hace falta Node 24.
+
+```
+npm start
+```
+
+La primera vez instala y prepara todo (necesita internet). Después ya no hace falta internet.
+Se abre el navegador con la tele; si no, entrad en `http://localhost:2412/tele`. Para salir, Ctrl+C.
+
+**Probadlo una vez antes de la cena**, en el mismo portátil, para que quede instalado.
+
+## Conectar tele y móviles
+
+1. Portátil y móviles en la misma wifi. Sacad la imagen del portátil a la tele.
+2. En el portátil, pulsad «Empezar» (activa el sonido y la pantalla completa) y subid el volumen.
+3. Cada equipo escanea su QR con la cámara de un móvil.
+4. Desde uno de los móviles: «Apuntar jugadores».
+
+En los móviles, **poned el bloqueo automático de pantalla en 5 minutos o más** (Ajustes, Pantalla)
+y dejadlos con batería. Activad «no molestar» para que no salten avisos.
+
+## Si algo falla
+
+- **Los móviles no cargan la página.** Comprobad que están en la misma wifi y no en los datos móviles.
+  Algunas wifis (de invitados, sobre todo) no dejan que los aparatos se vean: cread un **punto de acceso
+  en un móvil** y conectad a él el portátil y los dos móviles. Ese móvil puede ser uno de los de jugar.
+- **El portátil tiene varias redes.** En la pantalla de los QR pulsad la tecla **I** para cambiar de IP,
+  o arrancad con `npm start -- --ip 192.168.1.50`.
+- **Cortafuegos.** Si el portátil pregunta si permite las conexiones de Node, decid que sí (puerto 2412).
+- **Puerto ocupado.** Puede haber otra Campanitas abierta. Cerradla o usad `PUERTO=2500 npm start`.
+- **Túnel propio (opcional).** `npm start -- --url https://vuestra-direccion` pone esa dirección en los QR.
+  El juego no abre ningún túnel.
+- **Un móvil se queda sin batería o cierra la página.** La tele vuelve a enseñar su QR: escaneadlo con
+  cualquier móvil y la partida sigue. Si es el que jugaba, el turno queda en pausa; pulsad «Reanudar».
+- **La tele no suena.** Pulsad el botón pequeño de abajo a la derecha.
+
+## Continuar o empezar de cero
+
+La partida se guarda sola. Se puede recargar cualquier pantalla o cerrar el juego:
+
+- `npm start` continúa donde estaba.
+- `npm run nueva` empieza de cero (la partida anterior queda apartada en `estado/`).
+- En el móvil que apuntó los nombres, «Menú» permite volver a la lista de nombres y borrar los puntos.
+- Al acabar, «Otra partida» repite con las mismas personas.
+
+## Las reglas
+
+Los equipos se turnan y rota quien da las pistas. Las mismas palabras se juegan tres veces:
+describir, una sola palabra y mímica. Cada acierto es una campanita y un paso hacia el belén.
+Con 40 palabras se llega con 61 campanitas (con 60, con 91).
+
+## Para quien toque el código
+
+`npm test`, `npm run typecheck` y `npm run e2e` (partida completa automática con Chrome, unos 2 minutos y
+medio; `E2E_CAPTURAS=carpeta` guarda imágenes y `E2E_VER=1` la enseña). Las decisiones están en
+`DECISIONES.md` y el reparto técnico en `docs/CONTRATO.md`.

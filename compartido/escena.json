@@ -1,0 +1,195 @@
+{
+  "lienzo": {
+    "ancho": 1920,
+    "alto": 1080
+  },
+  "capas": [
+    {
+      "asset": "fondo-cielo",
+      "parallax": 0
+    },
+    {
+      "asset": "fondo-montanas",
+      "parallax": 0.25
+    },
+    {
+      "asset": "fondo-belen-lejos",
+      "parallax": 0.4
+    },
+    {
+      "asset": "fondo-terreno",
+      "parallax": 0.6
+    },
+    {
+      "asset": "fondo-frente",
+      "parallax": 1
+    }
+  ],
+  "parallaxMaximo": 24,
+  "portal": {
+    "x": 960,
+    "y": 770,
+    "escala": 0.68
+  },
+  "figuras": {
+    "buey": {
+      "x": 828,
+      "y": 730,
+      "escala": 0.45
+    },
+    "mula": {
+      "x": 1094,
+      "y": 730,
+      "escala": 0.45
+    },
+    "maria": {
+      "x": 882,
+      "y": 760,
+      "escala": 0.52
+    },
+    "jose": {
+      "x": 1045,
+      "y": 758,
+      "escala": 0.52
+    },
+    "nino": {
+      "x": 962,
+      "y": 774,
+      "escala": 0.54
+    }
+  },
+  "estrella": {
+    "x": 960,
+    "y": 300,
+    "escala": 0.42
+  },
+  "angel": {
+    "x": 660,
+    "y": 330,
+    "escala": 0.4
+  },
+  "hoguera": {
+    "x": 1680,
+    "y": 790,
+    "escala": 0.62
+  },
+  "caminos": {
+    "estrella": [
+      {
+        "x": 335,
+        "y": 1005,
+        "escala": 1.0
+      },
+      {
+        "x": 360,
+        "y": 955,
+        "escala": 0.93
+      },
+      {
+        "x": 400,
+        "y": 900,
+        "escala": 0.86
+      },
+      {
+        "x": 490,
+        "y": 848,
+        "escala": 0.78
+      },
+      {
+        "x": 610,
+        "y": 808,
+        "escala": 0.72
+      },
+      {
+        "x": 730,
+        "y": 780,
+        "escala": 0.68
+      },
+      {
+        "x": 800,
+        "y": 765,
+        "escala": 0.65
+      }
+    ],
+    "hoguera": [
+      {
+        "x": 1585,
+        "y": 1005,
+        "escala": 1.0
+      },
+      {
+        "x": 1560,
+        "y": 955,
+        "escala": 0.93
+      },
+      {
+        "x": 1520,
+        "y": 900,
+        "escala": 0.86
+      },
+      {
+        "x": 1425,
+        "y": 848,
+        "escala": 0.78
+      },
+      {
+        "x": 1302,
+        "y": 808,
+        "escala": 0.72
+      },
+      {
+        "x": 1188,
+        "y": 780,
+        "escala": 0.68
+      },
+      {
+        "x": 1120,
+        "y": 765,
+        "escala": 0.65
+      }
+    ]
+  },
+  "llegada": {
+    "estrella": {
+      "x": 718,
+      "y": 815,
+      "escala": 0.66
+    },
+    "hoguera": {
+      "x": 1202,
+      "y": 815,
+      "escala": 0.66
+    }
+  },
+  "pastor": {
+    "escalaBase": 0.72
+  },
+  "oveja": {
+    "escalaBase": 0.68,
+    "dx": {
+      "estrella": -120,
+      "hoguera": 120
+    },
+    "dy": 8
+  },
+  "zonas": {
+    "marcadorEstrella": {
+      "x": 40,
+      "y": 30,
+      "ancho": 520,
+      "alto": 180
+    },
+    "centro": {
+      "x": 620,
+      "y": 20,
+      "ancho": 680,
+      "alto": 190
+    },
+    "marcadorHoguera": {
+      "x": 1360,
+      "y": 30,
+      "ancho": 520,
+      "alto": 180
+    }
+  }
+}

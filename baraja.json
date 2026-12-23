@@ -1,0 +1,84 @@
+{
+  "categorias": [
+    {
+      "nombre": "Belén y Evangelio",
+      "palabras": [
+        "La mula",
+        "El buey",
+        "El rey Herodes",
+        "El ángel Gabriel",
+        "El posadero",
+        "El pesebre",
+        "La estrella de Oriente",
+        "Un pastor con su oveja",
+        "El incienso",
+        "La mirra",
+        "La huida a Egipto",
+        "San José carpintero",
+        "El rey Baltasar",
+        "Empadronarse en Belén",
+        "La visita a santa Isabel"
+      ]
+    },
+    {
+      "nombre": "Tradiciones",
+      "palabras": [
+        "La misa del gallo",
+        "La pandereta",
+        "La zambomba",
+        "Los niños de San Ildefonso",
+        "Las doce uvas",
+        "La cabalgata de Reyes",
+        "Encontrar el haba del roscón",
+        "La carta a los Reyes Magos",
+        "Dejar los zapatos para los Reyes",
+        "La corona de Adviento",
+        "Pedir el aguinaldo",
+        "Besar al Niño",
+        "El tamborilero",
+        "Los peces en el río",
+        "Poner musgo en el belén"
+      ]
+    },
+    {
+      "nombre": "La mesa",
+      "palabras": [
+        "El turrón duro",
+        "Hablar con un polvorón en la boca",
+        "Una figurita de mazapán",
+        "Pelar langostinos",
+        "Cortar jamón",
+        "El cordero asado",
+        "Descorchar el cava",
+        "Brindar",
+        "Bendecir la mesa",
+        "Manchar el mantel bueno",
+        "La mesa de los niños",
+        "Repetir postre",
+        "El táper de las sobras",
+        "Quemarse con el horno",
+        "Escaquearse de fregar"
+      ]
+    },
+    {
+      "nombre": "La familia",
+      "palabras": [
+        "La siesta en el sofá",
+        "La foto en la que alguien cierra los ojos",
+        "El cuñado que lo sabe todo",
+        "\"Come más, que estás muy delgado\"",
+        "El grupo de WhatsApp familiar",
+        "La videollamada que se corta",
+        "Dar vueltas para aparcar",
+        "Despedirse una hora en la puerta",
+        "Pelearse por el mando",
+        "El regalo repetido",
+        "Regalar calcetines",
+        "Envolver un regalo fatal",
+        "Desenredar las luces",
+        "El que siempre llega tarde",
+        "El jersey que pica"
+      ]
+    }
+  ]
+}

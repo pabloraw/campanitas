@@ -1,0 +1,7 @@
+node_modules/
+dist/
+estado/
+estado-*/
+assets/originales/*descartada*
+__pycache__/
+*.log

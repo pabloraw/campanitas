@@ -1,0 +1,33 @@
+{
+  "name": "campanitas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node herramientas/arrancar.mjs",
+    "nueva": "node herramientas/arrancar.mjs --nueva",
+    "dev": "node herramientas/dev.mjs",
+    "build": "vite build",
+    "e2e": "node herramientas/e2e.mjs",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.servidor.json",
+    "test": "node --test \"compartido/**/*.test.ts\" \"servidor/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "5.3.1",
+    "@fontsource/almendra": "5.3.1",
+    "preact": "11.3.0",
+    "qrcode": "1.5.4",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/qrcode": "1.5.6",
+    "@types/ws": "8.18.2",
+    "playwright-core": "1.66.1"
+  }
+}

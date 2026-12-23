@@ -1,0 +1,7 @@
+Hoja de 4 iconos de botón para un videojuego, formato cuadrado, rejilla 2 por 2, muy separados, todos del mismo tamaño y con el mismo estilo: medallón redondo con aro dorado y un símbolo grande, grueso y muy claro en el centro, legible para una persona mayor.
+Arriba izquierda: acertar, medallón verde con una marca de visto (tick) marfil muy gruesa.
+Arriba derecha: pasar, medallón naranja ámbar con dos puntas de flecha gruesas marfil apuntando a la derecha.
+Abajo izquierda: deshacer, medallón azul con una flecha curva gruesa marfil que gira hacia la izquierda (sentido antihorario).
+Abajo derecha: tiempo, medallón azul noche con un reloj de arena dorado de madera y cristal.
+FONDO: magenta puro #FF00FF liso y uniforme, sin sombras ni resplandores.
+La imagen adjunta lamina-estilo es SOLO referencia de estilo, técnica y paleta, no de composición. Cuento ilustrado premium pintado al gouache y óleo, textura rica de pincel, volumen, luz cálida. Sin texto, letras ni números. Sin marcos añadidos.

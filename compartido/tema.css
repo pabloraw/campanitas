@@ -1,0 +1,63 @@
+/* Tokens comunes. Importar desde tele/ y movil/. */
+@import '@fontsource/almendra/400.css';
+@import '@fontsource/almendra/700.css';
+@import '@fontsource/alegreya-sans/400.css';
+@import '@fontsource/alegreya-sans/500.css';
+@import '@fontsource/alegreya-sans/700.css';
+@import '@fontsource/alegreya-sans/800.css';
+
+:root {
+  --noche-900: #0a1438;
+  --noche-700: #14285f;
+  --cielo: #7fb6e8;
+  --oro: #f2c14e;
+  --oro-claro: #ffe9a8;
+  --brasa: #ee7a1b;
+  --carmesi: #b3261e;
+  --marfil: #f8eed8;
+  --tinta: #2a1a0e;
+  --acierto: #2f7d3a;
+
+  --estrella: #2f6fc4;
+  --estrella-claro: #cfe6ff;
+  --estrella-oscuro: #123a78;
+  --hoguera: #c2401c;
+  --hoguera-claro: #ffd9b0;
+  --hoguera-oscuro: #7a1a10;
+
+  --fuente-titulo: 'Almendra', Georgia, serif;
+  --fuente-texto: 'Alegreya Sans', system-ui, sans-serif;
+
+  /* Móvil. La tele trabaja en píxeles de un lienzo 1920x1080 (mínimo 32px). */
+  --letra-s: 1.125rem;
+  --letra-m: 1.375rem;
+  --letra-l: 1.875rem;
+  --letra-xl: 2.75rem;
+  --letra-palabra: clamp(2.5rem, 12vw, 4.5rem);
+  --toque-minimo: 3.5rem;
+  --radio: 18px;
+
+  --sombra: 0 10px 30px rgb(0 0 0 / 0.45);
+  --sombra-texto: 0 2px 6px rgb(0 0 0 / 0.7);
+  --resplandor: 0 0 24px rgb(255 205 100 / 0.65);
+}
+
+/* Paneles de 9 partes: texto en --tinta sobre pergamino, en --marfil sobre madera y placa. */
+.panel-pergamino {
+  color: var(--tinta);
+  border-style: solid;
+  border-width: 28px;
+  border-image: url('/arte/panel-pergamino.webp') 128 fill / 28px stretch;
+}
+.panel-madera {
+  color: var(--marfil);
+  border-style: solid;
+  border-width: 28px;
+  border-image: url('/arte/panel-madera.webp') 128 fill / 28px stretch;
+}
+.placa-marcador {
+  color: var(--marfil);
+  border-style: solid;
+  border-width: 24px;
+  border-image: url('/arte/placa-marcador.webp') 96 fill / 24px stretch;
+}

@@ -1,0 +1,300 @@
+// Tele: solo muestra. El único botón activa sonido y pantalla completa.
+import '../compartido/tema.css';
+import './estilo.css';
+import { conectar, restanteAhora, type EstadoConexion } from '../compartido/cliente.ts';
+import { ASSETS, urlAsset, type NombreAsset } from '../compartido/assets.ts';
+import { EQUIPOS, type Equipo } from '../compartido/constantes.ts';
+import { NOMBRE_EQUIPO } from '../compartido/textos.ts';
+import type { Evento } from '../compartido/tipos.ts';
+import type { VistaTele } from '../compartido/vistas.ts';
+import { arte, h } from './dom.ts';
+import { crearEscena } from './escena-tele.ts';
+import { crearHud } from './hud.ts';
+import { montar, type Pantalla, type PantallaCuenta } from './pantallas.ts';
+import { crearParticulas } from './particulas.ts';
+import * as son from './sonido.ts';
+
+// Precarga: que ninguna pose ni panel aparezca a medias.
+for (const n of Object.keys(ASSETS) as NombreAsset[])
+  if (!n.startsWith('fondo-movil') && !n.startsWith('icono-a') && !n.startsWith('icono-d') && !n.startsWith('icono-p'))
+    new Image().src = urlAsset(n);
+
+const escena = crearEscena();
+const hud = crearHud();
+const lienzo = h('canvas', 'particulas') as HTMLCanvasElement;
+const particulas = crearParticulas(lienzo);
+const fondoPortada = arte('portada-tele', 'fondo-portada');
+const paneles = h('div', 'paneles');
+const vuelos = h('div', 'vuelos');
+const rotulos = h('div', 'rotulos');
+const conexion = h('div', 'conexion', 'Reconectando');
+conexion.hidden = true;
+
+const botonGrande = h('button', 'empezar', 'Empezar');
+const inicio = h('div', 'inicio',
+  arte('portada-tele', 'fondo-portada'),
+  arte('emblema-estrella', 'adorno izq'),
+  arte('emblema-hoguera', 'adorno der'),
+  h('h1', 'logo', 'Campanitas'),
+  h('p', '', 'La carrera de los pastores hasta el belén'),
+  botonGrande);
+const botonChico = h('button', 'reactivar', 'Activar sonido y pantalla completa');
+botonChico.hidden = true;
+
+// Si un móvil se pierde a mitad de partida, su QR vuelve a la tele para escanearlo de nuevo.
+const rescates = EQUIPOS.map((e) => {
+  const qr = h('img') as HTMLImageElement;
+  qr.alt = `Código del equipo ${NOMBRE_EQUIPO[e]}`;
+  const el = h('div', `rescate panel-pergamino ${e}`, h('b', '', `Móvil ${e === 'estrella' ? 'de la estrella' : 'de la hoguera'}`), qr, h('span', '', 'Escanead para volver'));
+  el.hidden = true;
+  return { e, el, qr, espera: 0 };
+});
+
+function revisarRescates(v: VistaTele) {
+  for (const r of rescates) {
+    if (r.qr.getAttribute('src') !== v.conexion.enlaces[r.e].qr) r.qr.src = v.conexion.enlaces[r.e].qr;
+    if (v.fase === 'bienvenida' || v.conectados[r.e]) {
+      clearTimeout(r.espera);
+      r.espera = 0;
+      r.el.hidden = true;
+    } else if (!r.espera && r.el.hidden) {
+      // Un margen para que una simple recarga no lo saque.
+      r.espera = window.setTimeout(() => { r.espera = 0; r.el.hidden = false; }, 4000);
+    }
+  }
+}
+
+const juego = h('div', 'juego', escena.raiz, fondoPortada, lienzo, hud.raiz, paneles, ...rescates.map((r) => r.el), vuelos, rotulos, inicio, botonChico, conexion);
+document.getElementById('app')!.replaceChildren(juego);
+
+const escalar = () => {
+  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  juego.style.transform = `translate(${(innerWidth - 1920 * k) / 2}px, ${(innerHeight - 1080 * k) / 2}px) scale(${k})`;
+};
+addEventListener('resize', escalar);
+escalar();
+
+// ---------- Botón inicial, pantalla completa y pantalla encendida ----------
+let activado = false;
+
+async function mantenerEncendida() {
+  try { await navigator.wakeLock?.request('screen'); } catch { /* el portátil decide */ }
+}
+function activar() {
+  activado = true;
+  son.activarSonido();
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  void mantenerEncendida();
+  inicio.classList.add('fuera');
+  setTimeout(() => { inicio.hidden = true; revisarBoton(); }, 700);
+  setTimeout(() => son.suave(), 120);
+}
+botonGrande.addEventListener('click', activar);
+botonChico.addEventListener('click', () => { activar(); botonChico.blur(); });
+
+function revisarBoton() {
+  botonChico.hidden = !inicio.hidden || (activado && son.sonidoActivo() && !!document.fullscreenElement);
+}
+document.addEventListener('fullscreenchange', revisarBoton);
+document.addEventListener('visibilitychange', () => {
+  if (activado && document.visibilityState === 'visible') void mantenerEncendida();
+});
+
+// ---------- Vistas ----------
+let vista: VistaTele | null = null;
+let recibidaEn = 0;
+let pantalla: Pantalla | null = null;
+let clave = '';
+/** Campanitas en vuelo por equipo: el marcador espera a que lleguen. */
+const enVuelo: Record<Equipo, number> = { estrella: 0, hoguera: 0 };
+
+function marcar() {
+  if (!vista) return;
+  for (const e of EQUIPOS) hud.puntos(e, Math.max(0, vista.puntos[e] - enVuelo[e]), vista.meta);
+}
+
+function volar(e: Equipo) {
+  const desde = escena.cabeza(e);
+  const icono = hud.iconoMarcador(e).getBoundingClientRect();
+  const marco = juego.getBoundingClientRect();
+  const k = marco.width / 1920;
+  const hasta = { x: (icono.x + icono.width / 2 - marco.x) / k, y: (icono.y + icono.height / 2 - marco.y) / k };
+  const img = arte('campanita', 'volando');
+  vuelos.append(img);
+  enVuelo[e]++;
+  particulas.destello(desde.x, desde.y, 34);
+  const en = (x: number, y: number, s: number, giro: number) =>
+    `translate(${x - 100}px, ${y - 110}px) scale(${s}) rotate(${giro}deg)`;
+  const a = img.animate(
+    [
+      { transform: en(desde.x, desde.y, 0.3, -30), opacity: 0 },
+      { transform: en(desde.x, desde.y - 110, 1.15, 22), opacity: 1, offset: 0.25 },
+      { transform: en((desde.x + hasta.x) / 2, Math.min(desde.y, hasta.y) - 30, 0.95, -18), offset: 0.65 },
+      { transform: en(hasta.x, hasta.y, 0.34, 0), opacity: 1 },
+    ],
+    { duration: 1250, easing: 'cubic-bezier(.45,.05,.4,1)' });
+  const llegar = () => {
+    img.remove();
+    enVuelo[e] = Math.max(0, enVuelo[e] - 1);
+    particulas.destello(hasta.x, hasta.y, 16, undefined, 0.6);
+    marcar();
+  };
+  a.onfinish = llegar;
+  a.oncancel = llegar;
+}
+
+function rotulo(mensaje: string, clase: string, ms: number) {
+  const el = h('div', `rotulo-grande ${clase}`, mensaje);
+  rotulos.replaceChildren(el);
+  el.animate(
+    [
+      { transform: 'scale(.6)', opacity: 0 },
+      { transform: 'scale(1.05)', opacity: 1, offset: 0.12 },
+      { transform: 'scale(1)', opacity: 1, offset: 0.8 },
+      { transform: 'scale(1)', opacity: 0 },
+    ],
+    { duration: ms, fill: 'forwards' }).onfinish = () => el.remove();
+}
+
+function atender(ev: Evento) {
+  switch (ev.tipo) {
+    case 'acierto':
+      son.campanita();
+      volar(ev.equipo);
+      escena.celebrar(ev.equipo);
+      rotulo(ev.palabra, 'palabra', 1700);
+      break;
+    case 'pase':
+      son.pase();
+      rotulo('Pasa', 'pase', 900);
+      break;
+    case 'deshecho':
+      son.retroceso();
+      rotulo('Deshecho', 'pase', 900);
+      break;
+    case 'correccion':
+      son.retroceso();
+      break;
+    case 'finTiempo':
+      son.campanaFin();
+      rotulo('¡Tiempo!', 'tiempo', 2400);
+      break;
+    case 'mazoAgotado':
+      son.campanaFin();
+      rotulo('¡No quedan palabras!', 'tiempo largo', 2400);
+      break;
+    case 'metaAlcanzada':
+      son.campanaFin();
+      rotulo('¡Al portal!', 'tiempo', 2400);
+      break;
+    case 'inicioTurno':
+      son.tic(true);
+      rotulo('¡Ya!', 'ya', 900);
+      break;
+    case 'ronda':
+    case 'equipos':
+      son.suave();
+      break;
+    case 'llegada':
+      rotulos.replaceChildren();
+      son.repique();
+      break;
+  }
+}
+
+export function alVista(v: VistaTele, eventos: Evento[], cuando: number) {
+  const primera = vista === null;
+  const antes = vista;
+  vista = v;
+  recibidaEn = cuando;
+
+  if (primera && v.fase !== 'bienvenida' && !activado) inicio.hidden = true;
+  // Si la partida avanza sin haber pulsado el botón, que no tape el juego.
+  if (!primera && v.fase !== 'bienvenida' && !activado) inicio.hidden = true;
+  if (primera) revisarBoton();
+  else if (!activado) revisarBoton();
+
+  const nuevaClave = v.fase === 'explicacion' ? `${v.fase}${v.ronda}` : v.fase;
+  if (nuevaClave !== clave) {
+    clave = nuevaClave;
+    pantalla?.el.remove();
+    pantalla = montar(v);
+    paneles.append(pantalla.el);
+  }
+
+  // Al recargar o al empezar otra partida, los pastores aparecen en su sitio sin caminar.
+  const saltar = primera || (antes !== null && (antes.fase === 'reparto' || antes.fase === 'apuntando'));
+  // Antes de pintar textos: con la HUD oculta no se podrían medir.
+  const enPortada = !!pantalla!.portada;
+  juego.classList.toggle('en-portada', enPortada);
+  juego.dataset.fase = v.fase;
+
+  escena.actualizar(v.puntos, v.meta, v.fase === 'final' ? v.ganador : null, saltar);
+  // Si confirman el resumen muy deprisa, el rótulo del final del turno no debe tapar la pantalla siguiente.
+  if (antes?.fase === 'resumen' && v.fase !== 'resumen') rotulos.replaceChildren();
+  eventos.forEach(atender);
+  marcar();
+  hud.actualizar(v);
+  pantalla!.actualizar(v);
+  revisarRescates(v);
+
+  if (enPortada) rotulos.replaceChildren();
+}
+
+export function alConexion(estado: EstadoConexion) {
+  conexion.hidden = estado === 'conectado';
+}
+
+// Si las letras llegan tarde, se vuelve a medir todo.
+void Promise.all(['700 40px Almendra', '700 40px "Alegreya Sans"', '800 40px "Alegreya Sans"'].map((f) => document.fonts.load(f)))
+  .then(() => {
+    if (!vista) return;
+    clave = '';
+    alVista(vista, [], recibidaEn);
+  });
+
+// ---------- Bucle ----------
+let anterior = performance.now();
+let ultimoTic = 0;
+
+function bucle(ahora: number) {
+  requestAnimationFrame(bucle);
+  const dt = Math.min(0.05, Math.max(0, (ahora - anterior) / 1000));
+  anterior = ahora;
+  const t = ahora / 1000;
+  const v = vista;
+  const enPortada = !v || !!pantalla?.portada;
+  if (!enPortada) escena.frame(t, dt);
+  particulas.frame(t, dt, {
+    escena: !enPortada,
+    meta: v?.meta ?? 0,
+    avance: { estrella: escena.actores.estrella.pastor.p, hoguera: escena.actores.hoguera.pastor.p },
+    activo: v && v.fase !== 'final' ? v.turno?.equipo ?? null : null,
+    hayEstrellaGrande: v?.fase === 'final',
+    final: v?.fase === 'final',
+    mundo: escena.mundo,
+  });
+  if (!v) return;
+  const ms = restanteAhora(v.reloj, recibidaEn);
+  hud.tiempo(v.reloj ? ms : v.config.segundos * 1000, !!v.reloj?.corriendo);
+  if (v.fase === 'cuenta' && v.cuentaMs !== null) {
+    const n = Math.max(1, Math.ceil((v.cuentaMs - (performance.now() - recibidaEn)) / 1000));
+    (pantalla as PantallaCuenta).numero(n);
+    if (n !== ultimoTic) { ultimoTic = n; son.tic(); }
+  } else if (v.fase === 'turno') {
+    const s = Math.ceil(ms / 1000);
+    if (s <= 5 && s > 0 && s !== ultimoTic) { ultimoTic = s; son.aviso(); }
+  } else ultimoTic = 0;
+}
+requestAnimationFrame(bucle);
+
+// ---------- Origen de las vistas ----------
+const demo = new URLSearchParams(location.search).get('demo');
+if (demo !== null) {
+  void import('./demo.ts').then((m) => m.arrancarDemo(demo, alVista, alConexion));
+} else {
+  const cliente = conectar<VistaTele>({ rol: 'tele', alVista, alConexion });
+  addEventListener('keydown', (ev) => {
+    if (ev.key.toLowerCase() === 'i' && !ev.ctrlKey && !ev.metaKey) cliente.cambiarIp();
+  });
+}
