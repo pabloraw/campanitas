@@ -1,6 +1,6 @@
 // Conexión de tele y móviles: reconexión, latidos, relevo, recarga y eventos sin repetir.
-import { LATIDO_MS, PROTOCOLO, SIN_SENAL_MS, type Equipo } from './constantes.ts';
-import type { MensajeCliente, MensajeServidor } from './mensajes.ts';
+import { CADUCIDAD_SALA_MS, LATIDO_MS, PROTOCOLO, SIN_SENAL_MS, type Equipo } from './constantes.ts';
+import type { MensajeCliente, MensajeServidor, MotivoSinSala } from './mensajes.ts';
 import type { Accion, Evento } from './tipos.ts';
 import type { Vista, VistaBase } from './vistas.ts';
 
@@ -12,6 +12,8 @@ export interface OpcionesCliente<V extends Vista> {
   alVista: (vista: V, eventos: Evento[], recibidaEn: number) => void;
   alConexion: (estado: EstadoConexion) => void;
   alError?: (mensaje: string) => void;
+  /** Solo en línea: esta dirección no lleva a ninguna sala (de momento). Se sigue con la siguiente vista. */
+  alSala?: (motivo: MotivoSinSala) => void;
 }
 
 export interface Cliente {
@@ -20,6 +22,29 @@ export interface Cliente {
   usarEsteMovil: () => void;
   /** Tele, tecla I. */
   cambiarIp: () => void;
+  /** Tele, en línea: crea una sala y pasa la dirección a `/s/CÓDIGO`. */
+  crearSala: () => void;
+  /** En línea: volver a pedir la sala de la dirección. */
+  reintentar: () => void;
+}
+
+/** Código de sala de la dirección `/s/CÓDIGO`; en casa no hay. */
+export const salaDeRuta = (ruta: string = location.pathname): string | null => /^\/s\/([^/]+)/.exec(ruta)?.[1] ?? null;
+
+/** Copia cifrada de la partida que guarda la tele, por sala. El navegador no puede leerla. */
+const COPIA = 'campanitas.copia.';
+function guardarCopia(sala: string, datos: string) {
+  try {
+    // De paso se tiran las de salas que ya habrán caducado.
+    for (const k of Object.keys(localStorage)) {
+      if (!k.startsWith(COPIA) || k === COPIA + sala) continue;
+      if (Date.now() - JSON.parse(localStorage.getItem(k)!).en > CADUCIDAD_SALA_MS) localStorage.removeItem(k);
+    }
+    localStorage.setItem(COPIA + sala, JSON.stringify({ en: Date.now(), datos }));
+  } catch { /* sin sitio o en privado: no hay copia */ }
+}
+function leerCopia(sala: string): string | null {
+  try { return JSON.parse(localStorage.getItem(COPIA + sala) ?? 'null')?.datos ?? null; } catch { return null; }
 }
 
 /** Ms que quedan ahora, a partir de una vista recibida en `recibidaEn` (performance.now()). */
@@ -44,12 +69,31 @@ export function conectar<V extends Vista>(op: OpcionesCliente<V>): Cliente {
   let reintento: ReturnType<typeof setTimeout> | undefined;
   let compilacion: string | null = null;
   let ultimoEvento: number | null = null;
+  let restaurando = false;
+  let otraVez: ReturnType<typeof setTimeout> | undefined;
 
   const mandar = (m: MensajeCliente) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
+  /** El relevo es de una sala: en otra, el mismo móvil empieza limpio. */
+  const relevado = () => (salaDeRuta() ? `relevado.${salaDeRuta()}` : 'relevado');
   const hola = (reclamar = false): MensajeCliente => ({
     t: 'hola', protocolo: PROTOCOLO, rol: op.rol, equipo: op.equipo, clienteId: idDeCliente(),
-    fueRelevado: sessionStorage.getItem('relevado') === '1', reclamar,
+    fueRelevado: sessionStorage.getItem(relevado()) === '1', reclamar, sala: salaDeRuta() ?? undefined,
   });
+
+  /** El servidor no tiene la sala: la tele le devuelve su copia; si no puede ser, se avisa. */
+  const sinSala = (motivo: MotivoSinSala) => {
+    const sala = salaDeRuta();
+    const copia = op.rol === 'tele' && motivo === 'desconocida' && sala && !restaurando ? leerCopia(sala) : null;
+    if (copia) {
+      restaurando = true;
+      return mandar({ t: 'sala.restaurar', sala: sala!, copia });
+    }
+    op.alSala?.(motivo);
+    clearTimeout(otraVez);
+    // El móvil insiste: la sala puede volver en cuanto se reconecte la tele.
+    if (motivo === 'llena' || (motivo === 'desconocida' && op.rol === 'movil'))
+      otraVez = setTimeout(() => mandar(hola()), 3000);
+  };
 
   const abrir = () => {
     clearTimeout(reintento);
@@ -57,6 +101,8 @@ export function conectar<V extends Vista>(op: OpcionesCliente<V>): Cliente {
     op.alConexion('conectando');
     ultimaSenal = Date.now();
     ultimoEvento = null;
+    restaurando = false;
+    clearTimeout(otraVez);
     const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     ws = s;
     s.onopen = () => mandar(hola());
@@ -68,17 +114,26 @@ export function conectar<V extends Vista>(op: OpcionesCliente<V>): Cliente {
         if (m.protocolo !== PROTOCOLO || (compilacion !== null && compilacion !== m.compilacion)) location.reload();
         compilacion = m.compilacion;
       } else if (m.t === 'vista') {
-        sessionStorage.removeItem('relevado');
+        clearTimeout(otraVez);
+        sessionStorage.removeItem(relevado());
         const desde: number = ultimoEvento ?? m.vista.ultimoEvento;
         const nuevos = m.eventos.filter((e) => e.id > desde);
         ultimoEvento = Math.max(desde, m.vista.ultimoEvento);
         op.alConexion('conectado');
         op.alVista(m.vista as V, nuevos, performance.now());
       } else if (m.t === 'relevado') {
-        sessionStorage.setItem('relevado', '1');
+        sessionStorage.setItem(relevado(), '1');
         op.alConexion('relevado');
       } else if (m.t === 'error') {
         op.alError?.(m.mensaje);
+      } else if (m.t === 'sala') {
+        history.replaceState(null, '', `/s/${m.sala}`);
+        mandar(hola());
+      } else if (m.t === 'sinSala') {
+        sinSala(m.motivo);
+      } else if (m.t === 'copia') {
+        const sala = salaDeRuta();
+        if (sala) guardarCopia(sala, m.datos);
       }
     };
   };
@@ -95,7 +150,9 @@ export function conectar<V extends Vista>(op: OpcionesCliente<V>): Cliente {
 
   return {
     enviar: (accion) => mandar({ t: 'accion', accion }),
-    usarEsteMovil: () => { sessionStorage.removeItem('relevado'); mandar(hola(true)); },
+    usarEsteMovil: () => { sessionStorage.removeItem(relevado()); mandar(hola(true)); },
     cambiarIp: () => mandar({ t: 'tele.ip' }),
+    crearSala: () => { clearTimeout(otraVez); mandar({ t: 'sala.crear' }); },
+    reintentar: () => mandar(hola()),
   };
 }

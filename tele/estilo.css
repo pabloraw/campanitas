@@ -208,6 +208,21 @@
 @keyframes invita { to { transform: scale(1.05); } }
 .reactivar { position: absolute; right: 10px; bottom: 10px; padding: 8px 20px; border: 2px solid var(--oro); border-radius: 30px; background: rgb(10 20 56 / 0.9); color: var(--marfil); font: 700 24px var(--fuente-texto); cursor: pointer; }
 
+/* ---------- Salas, solo en línea ---------- */
+.inicio .fallo { top: 790px; left: 160px; right: 160px; padding: 18px 30px; border-radius: 24px; background: rgb(10 20 56 / 0.94); font-size: 44px; }
+.empezar:disabled { cursor: default; filter: grayscale(0.6) brightness(0.85); animation: none; }
+.aviso-sala {
+  position: fixed; inset: 0; z-index: 10; display: flex; overflow: auto; padding: 4vmin; text-align: center;
+  font-family: var(--fuente-texto); background: var(--noche-900) url('/arte/portada-tele.webp') center / cover;
+}
+.aviso-sala .carta { margin: auto; max-width: min(1000px, 100%); display: flex; flex-direction: column; align-items: center; gap: 3vmin; padding: 2vmin 3vmin; }
+.aviso-sala h1 { margin: 0; font-family: var(--fuente-titulo); font-size: clamp(2rem, 7vmin, 4.5rem); line-height: 1.1; }
+.aviso-sala p { margin: 0; font-size: clamp(1.25rem, 3.6vmin, 2.4rem); font-weight: 700; line-height: 1.3; }
+.aviso-sala button {
+  padding: 0.4em 1.2em; border-radius: 90px; border: 5px solid var(--oro-claro); background: linear-gradient(#ffd97a, #e8931f);
+  color: var(--tinta); font: 700 clamp(1.5rem, 4.5vmin, 3rem) var(--fuente-titulo); cursor: pointer;
+}
+
 /* ---------- Móvil perdido ---------- */
 .rescate { position: absolute; bottom: 70px; width: 290px; display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 28px; font-weight: 800; line-height: 1.2; filter: drop-shadow(0 12px 20px rgb(0 0 0 / 0.6)); }
 .rescate.estrella { left: 20px; }

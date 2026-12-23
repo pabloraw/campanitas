@@ -50,14 +50,15 @@ export function cargar(dir: string): { estado: Estado | null; avisos: string[] }
   return { estado: null, avisos };
 }
 
-export function guardar(dir: string, estado: Estado): void {
+/** `sincronizar: false` (en línea): sin `fsync`, que con muchas salas frenaría a todas. */
+export function guardar(dir: string, estado: Estado, sincronizar = true): void {
   mkdirSync(dir, { recursive: true });
   const ruta = join(dir, PRINCIPAL);
   const temporal = `${ruta}.tmp`;
   const fd = openSync(temporal, 'w');
   try {
     writeFileSync(fd, JSON.stringify(estado));
-    fsyncSync(fd);
+    if (sincronizar) fsyncSync(fd);
   } finally {
     closeSync(fd);
   }

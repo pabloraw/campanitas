@@ -48,3 +48,13 @@ export const LATIDO_MS = 2000;
 export const SIN_SENAL_MS = 6000;
 
 export const metaPara = (totalPalabras: number): number => Math.floor((totalPalabras * 3) / 2) + 1;
+
+/** Salas del modo en línea. El código no lleva 0/O ni 1/I/L, que se confunden al leerlos. */
+export const ALFABETO_SALA = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+export const LARGO_SALA = 6;
+export const esCodigoSala = (x: unknown): x is string => typeof x === 'string' && /^[2-9A-HJKMNP-Z]{6}$/.test(x);
+/** Una sala sin nadie conectado, y su copia cifrada, caducan a las 24 h. */
+export const CADUCIDAD_SALA_MS = 24 * 60 * 60 * 1000;
+/** Tamaño máximo de un mensaje de un navegador; la copia cifrada de la tele es la única excepción. */
+export const MAX_MENSAJE = 4096;
+export const MAX_MENSAJE_COPIA = 32_768;

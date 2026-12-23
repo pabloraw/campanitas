@@ -14,8 +14,13 @@ const PAGINAS: Record<string, string> = {
   '/m/estrella': 'movil', '/m/estrella/': 'movil', '/m/hoguera': 'movil', '/m/hoguera/': 'movil',
 };
 
-function resolver(raiz: string, ruta: string): { archivo: string; cache: string } | null {
-  if (Object.hasOwn(PAGINAS, ruta)) return { archivo: join(raiz, 'dist', PAGINAS[ruta]!, 'index.html'), cache: 'no-cache' };
+/** En línea, además: `/s/CÓDIGO` (tele) y `/s/CÓDIGO/m/equipo` (móvil). La sala la comprueba el WebSocket. */
+const SALA = /^\/s\/[A-Za-z0-9]{1,12}(\/m\/(?:estrella|hoguera))?\/?$/;
+
+function resolver(raiz: string, ruta: string, enLinea: boolean): { archivo: string; cache: string } | null {
+  const sala = enLinea ? SALA.exec(ruta) : null;
+  const pagina = sala ? (sala[1] ? 'movil' : 'tele') : Object.hasOwn(PAGINAS, ruta) ? PAGINAS[ruta]! : null;
+  if (pagina) return { archivo: join(raiz, 'dist', pagina, 'index.html'), cache: 'no-cache' };
   const app = /^\/_app\/([A-Za-z0-9_-][A-Za-z0-9_.-]*)$/.exec(ruta);
   if (app) return { archivo: join(raiz, 'dist', '_app', app[1]!), cache: 'public, max-age=31536000, immutable' };
   const arte = /^\/arte\/([A-Za-z0-9_-]+\.webp)$/.exec(ruta);
@@ -23,13 +28,13 @@ function resolver(raiz: string, ruta: string): { archivo: string; cache: string 
   return null;
 }
 
-export function atender(raiz: string, req: IncomingMessage, res: ServerResponse): void {
+export function atender(raiz: string, req: IncomingMessage, res: ServerResponse, enLinea = false): void {
   const fallo = (codigo: number, texto: string) => {
     res.writeHead(codigo, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end(texto);
   };
   if (req.method !== 'GET' && req.method !== 'HEAD') return fallo(405, 'Método no permitido.');
-  const destino = resolver(raiz, (req.url ?? '').split('?')[0]!);
+  const destino = resolver(raiz, (req.url ?? '').split('?')[0]!, enLinea);
   let info: Stats | null = null;
   try { if (destino) info = statSync(destino.archivo); } catch { /* no existe */ }
   if (!destino || !info?.isFile()) return fallo(404, 'No encontrado.');

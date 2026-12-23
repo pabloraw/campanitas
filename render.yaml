@@ -1,0 +1,19 @@
+# Modo en línea en Render (plan gratuito). Se aplica como «Blueprint» desde el repositorio.
+services:
+  - type: web
+    name: campanitas
+    runtime: node
+    plan: free
+    region: frankfurt
+    # Con las dependencias de desarrollo, para compilar las pantallas.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run produccion
+    healthCheckPath: /salud
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: MODO
+        value: online
+      # Cifra la copia de la partida que guarda cada tele. No cambiarla: las copias dejarían de valer.
+      - key: CLAVE_RESPALDO
+        generateValue: true

@@ -58,8 +58,39 @@ Antes de empezar, en el móvil, se elige cuántas palabras (de 20 a 60, con los 
 por turno (30, 40 o 60). Viene puesto lo recomendado, 2 palabras por jugador entre 24 y 60, y la pantalla
 dice con cuántas campanitas se gana y cuánto durará más o menos.
 
+## En internet, varias familias a la vez
+
+Es opcional: en casa basta con `npm start`. Con `MODO=online`, cada tele crea su propia **sala** y los QR
+llevan su código; los móviles pueden usar wifi o datos.
+
+**Publicarlo en Render** (gratis, `render.yaml` ya está preparado):
+
+1. Subid este proyecto a un repositorio vuestro en GitHub o GitLab.
+2. En Render: «New», «Blueprint», elegid el repositorio y aceptad. Instala, compila y arranca solo.
+3. Abrid la dirección que os dé (`https://….onrender.com`) **en el ordenador de la tele** y pulsad «Empezar».
+4. Escanead los dos QR. La dirección de la tele lleva ya el código: si se recarga, vuelve a la misma sala.
+
+Conviene saber:
+
+- El plan gratuito se duerme cuando nadie lo usa y tarda alrededor de un minuto en despertar. Abrid la web
+  unos minutos antes.
+- Si el servidor se reinicia, la tele le devuelve una copia cifrada y la partida vuelve en pausa. No
+  cerréis la pestaña de la tele ni uséis una ventana privada.
+- Una sala sin nadie conectado se borra a las 24 horas.
+
+Para probarlo en el ordenador: `MODO=online CLAVE_RESPALDO=prueba npm start -- --sin-navegador` y abrid
+`http://localhost:2412` (los QR solo sirven para móviles si entráis por la IP de la red).
+
+| Variable | Para qué |
+|---|---|
+| `MODO=online` | una sala por tele en vez de la partida única de casa |
+| `PORT` o `PUERTO` | puerto (lo pone el hosting) |
+| `CLAVE_RESPALDO` | cifra la copia de la tele; sin ella no hay copia |
+| `URL_PUBLICA` o `--url` | dirección de los QR; en Render se toma sola |
+
 ## Para quien toque el código
 
-`npm test`, `npm run typecheck` y `npm run e2e` (partida completa automática con Chrome, unos 2 minutos y
-medio; `E2E_CAPTURAS=carpeta` guarda imágenes y `E2E_VER=1` la enseña). Las decisiones están en
+`npm test`, `npm run typecheck`, `npm run e2e` (partida completa automática con Chrome, unos 2 minutos y
+medio) y `npm run e2e:enlinea` (dos familias a la vez en modo en línea). En los dos,
+`E2E_CAPTURAS=carpeta` guarda imágenes y `E2E_VER=1` las enseña. Las decisiones están en
 `DECISIONES.md` y el reparto técnico en `docs/CONTRATO.md`.

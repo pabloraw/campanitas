@@ -1,9 +1,10 @@
 // Tele: solo muestra. El único botón activa sonido y pantalla completa.
 import '../compartido/tema.css';
 import './estilo.css';
-import { conectar, restanteAhora, type EstadoConexion } from '../compartido/cliente.ts';
+import { conectar, restanteAhora, salaDeRuta, type Cliente, type EstadoConexion } from '../compartido/cliente.ts';
 import { ASSETS, urlAsset, type NombreAsset } from '../compartido/assets.ts';
 import { EQUIPOS, type Equipo } from '../compartido/constantes.ts';
+import type { MotivoSinSala } from '../compartido/mensajes.ts';
 import { NOMBRE_EQUIPO } from '../compartido/textos.ts';
 import type { Evento } from '../compartido/tipos.ts';
 import type { VistaTele } from '../compartido/vistas.ts';
@@ -30,14 +31,18 @@ const rotulos = h('div', 'rotulos');
 const conexion = h('div', 'conexion', 'Reconectando');
 conexion.hidden = true;
 
-const botonGrande = h('button', 'empezar', 'Empezar');
+const botonGrande = h('button', 'empezar', 'Empezar') as HTMLButtonElement;
+/** En línea: por qué no se ha podido crear la sala. */
+const fallo = h('p', 'fallo');
+fallo.hidden = true;
 const inicio = h('div', 'inicio',
   arte('portada-tele', 'fondo-portada'),
   arte('emblema-estrella', 'adorno izq'),
   arte('emblema-hoguera', 'adorno der'),
   h('h1', 'logo', 'Campanitas'),
   h('p', '', 'La carrera de los pastores hasta el belén'),
-  botonGrande);
+  botonGrande,
+  fallo);
 const botonChico = h('button', 'reactivar', 'Activar sonido y pantalla completa');
 botonChico.hidden = true;
 
@@ -65,7 +70,8 @@ function revisarRescates(v: VistaTele) {
 }
 
 const juego = h('div', 'juego', escena.raiz, fondoPortada, lienzo, hud.raiz, paneles, ...rescates.map((r) => r.el), vuelos, rotulos, inicio, botonChico, conexion);
-document.getElementById('app')!.replaceChildren(juego);
+const app = document.getElementById('app')!;
+app.replaceChildren(juego);
 
 const escalar = () => {
   const k = Math.min(innerWidth / 1920, innerHeight / 1080);
@@ -80,17 +86,92 @@ let activado = false;
 async function mantenerEncendida() {
   try { await navigator.wakeLock?.request('screen'); } catch { /* el portátil decide */ }
 }
-function activar() {
+function quitarInicio() {
+  inicio.classList.add('fuera');
+  setTimeout(() => { inicio.hidden = true; revisarBoton(); }, 700);
+}
+function activar(quitar = true) {
   activado = true;
   son.activarSonido();
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
   void mantenerEncendida();
-  inicio.classList.add('fuera');
-  setTimeout(() => { inicio.hidden = true; revisarBoton(); }, 700);
+  if (quitar) quitarInicio();
   setTimeout(() => son.suave(), 120);
 }
-botonGrande.addEventListener('click', activar);
+botonGrande.addEventListener('click', () => {
+  if (sinSala !== 'falta') return activar();
+  // En línea, el mismo botón crea la sala; la portada se quita cuando llega.
+  activar(false);
+  crearSala();
+});
 botonChico.addEventListener('click', () => { activar(); botonChico.blur(); });
+
+// ---------- Salas (solo en línea) ----------
+let cliente: Cliente | null = null;
+let sinSala: MotivoSinSala | null = null;
+const esMovil = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+/** Aviso a pantalla completa, fuera del lienzo escalado para que también se lea en un móvil. */
+const avisoSala = h('div', 'aviso-sala');
+avisoSala.hidden = true;
+
+function avisar(titulo: string, detalle: string, accion?: { texto: string; hacer: () => void }) {
+  const boton = accion ? h('button', '', accion.texto) : null;
+  boton?.addEventListener('click', accion!.hacer);
+  avisoSala.replaceChildren(h('div', 'carta panel-pergamino', h('h1', '', titulo), h('p', '', detalle), boton));
+  avisoSala.hidden = false;
+  // El lienzo mide 1920 px: en un móvil ensancharía la página y el aviso quedaría fuera de la vista.
+  juego.hidden = true;
+}
+function quitarAviso() {
+  avisoSala.hidden = true;
+  juego.hidden = false;
+}
+
+function crearSala() {
+  fallo.hidden = true;
+  botonGrande.disabled = true;
+  cliente?.crearSala();
+}
+
+function alSala(motivo: MotivoSinSala) {
+  sinSala = motivo;
+  conexion.hidden = true;
+  quitarAviso();
+  if (motivo === 'falta') {
+    if (esMovil) avisar('Abridlo en la tele', 'Esta página se abre en el ordenador conectado a la tele. Los móviles entran escaneando sus códigos.');
+    else if (activado) crearSala();
+  } else if (motivo === 'desconocida') {
+    avisar('Esta sala ya no existe', 'Ha caducado o el juego se ha reiniciado.', {
+      texto: 'Crear una sala nueva',
+      hacer: () => {
+        history.replaceState(null, '', '/');
+        sinSala = 'falta';
+        quitarAviso();
+        activar();
+        crearSala();
+      },
+    });
+  } else {
+    avisar('Esta sala está llena', 'Hay demasiadas pantallas conectadas. Cerrad las que sobren.', {
+      texto: 'Volver a intentarlo',
+      hacer: () => cliente?.reintentar(),
+    });
+  }
+}
+
+/** En línea: no hay sitio para crear o recuperar la sala. Se dice el motivo y se puede repetir. */
+function alError(mensaje: string) {
+  // Con código en la dirección se estaba recuperando: al recargar se vuelve a probar con la copia.
+  if (salaDeRuta()) {
+    return avisar('No se puede abrir la sala', mensaje, { texto: 'Volver a intentarlo', hacer: () => location.reload() });
+  }
+  quitarAviso();
+  inicio.hidden = false;
+  inicio.classList.remove('fuera');
+  botonGrande.disabled = false;
+  fallo.textContent = mensaje;
+  fallo.hidden = false;
+}
 
 function revisarBoton() {
   botonChico.hidden = !inicio.hidden || (activado && son.sonidoActivo() && !!document.fullscreenElement);
@@ -207,6 +288,9 @@ export function alVista(v: VistaTele, eventos: Evento[], cuando: number) {
   const antes = vista;
   vista = v;
   recibidaEn = cuando;
+  sinSala = null;
+  quitarAviso();
+  if (activado && !inicio.hidden && !inicio.classList.contains('fuera')) quitarInicio();
 
   if (primera && v.fase !== 'bienvenida' && !activado) inicio.hidden = true;
   // Si la partida avanza sin haber pulsado el botón, que no tape el juego.
@@ -293,8 +377,9 @@ const demo = new URLSearchParams(location.search).get('demo');
 if (demo !== null) {
   void import('./demo.ts').then((m) => m.arrancarDemo(demo, alVista, alConexion));
 } else {
-  const cliente = conectar<VistaTele>({ rol: 'tele', alVista, alConexion });
+  app.append(avisoSala);
+  cliente = conectar<VistaTele>({ rol: 'tele', alVista, alConexion, alSala, alError });
   addEventListener('keydown', (ev) => {
-    if (ev.key.toLowerCase() === 'i' && !ev.ctrlKey && !ev.metaKey) cliente.cambiarIp();
+    if (ev.key.toLowerCase() === 'i' && !ev.ctrlKey && !ev.metaKey) cliente?.cambiarIp();
   });
 }

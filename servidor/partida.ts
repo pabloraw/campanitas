@@ -23,6 +23,8 @@ export interface Dependencias {
   guardar: (estado: Estado) => void;
   conexion: () => ConexionTele;
   cambiarIp: () => void;
+  /** Solo en línea: cifra la partida para que la tele guarde una copia. */
+  sellar?: (estado: Estado) => string;
 }
 
 interface Ficha {
@@ -56,11 +58,20 @@ export function crearPartida(dep: Dependencias): Partida {
   const relojEnMarcha = () => estado.fase === 'cuenta' || estado.fase === 'turno';
 
   function guardar() {
+    const foto = instantanea(estado, dep.ahora());
     try {
-      dep.guardar(instantanea(estado, dep.ahora()));
+      dep.guardar(foto);
     } catch (e) {
       console.error(`No se ha podido guardar la partida: ${(e as Error).message}`);
     }
+    const teles = [...fichas].filter(([, f]) => f.rol === 'tele').map(([enlace]) => enlace);
+    enviarCopia(teles, foto);
+  }
+
+  function enviarCopia(teles: Enlace[], foto: Estado) {
+    if (!dep.sellar || !teles.length) return;
+    const datos = dep.sellar(foto);
+    for (const enlace of teles) enviar(enlace, { t: 'copia', datos });
   }
 
   function enviar(enlace: Enlace, mensaje: MensajeServidor) {
@@ -147,6 +158,7 @@ export function crearPartida(dep: Dependencias): Partida {
     const nuevos = conectados();
     if (anterior.estrella !== nuevos.estrella || anterior.hoguera !== nuevos.hoguera) difundir();
     else enviarVista(enlace, ficha, []);
+    if (ficha.rol === 'tele') enviarCopia([enlace], instantanea(estado, dep.ahora()));
     reprogramar();
   }
 
@@ -171,7 +183,7 @@ export function crearPartida(dep: Dependencias): Partida {
       return;
     }
     const equipo = ficha.equipo;
-    if (!equipo || puestos[equipo] !== enlace) return;
+    if (m.t !== 'accion' || !equipo || puestos[equipo] !== enlace) return;
     const r = aplicar(estado, m.accion, equipo, {
       ahora: dep.ahora(), azar: dep.azar, conectados: conectados(), baraja: dep.baraja,
     });

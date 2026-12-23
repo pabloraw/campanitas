@@ -72,6 +72,34 @@ Ante cada duda se ha elegido lo más sencillo y fiable. Lo escrito aquí es vinc
 - **Móvil rival**: «Pausa» no debe parecer la acción principal; el protagonismo es para tiempo y aciertos. Basta con un sitio para pausar.
 - **Móvil, título sobre la estrella del fondo**: el brillo ensucia «20 personas apuntadas» y «Juega Marta, vigilad».
 
+### Rediseño de la pantalla de juego de la tele (aprobado por el usuario; manda sobre lo anterior y sobre el contrato visual)
+- **Letra, en tele y móviles**: fuera Almendra y Alegreya Sans. Lilita One (`@fontsource/lilita-one`) para nombres, números, títulos y botones; Baloo 2 (`@fontsource/baloo-2`) para el texto pequeño. Comprobado: tienen tildes, ñ, ¡ y ¿, y cifras alineadas. Lilita One solo tiene peso 400: nada de negrita falsa.
+- **Franja superior sin marcos dorados ni paneles cerrados**: a cada lado, el escudo y un número enorme en el color del equipo, con «de 37» pegado; en el centro, solo el reloj, muy grande y sin reloj de arena detrás. Los dos lados, simétricos y alineados, también cuando uno está activo. Contraste asegurado sobre el cielo. La estrella no se corta.
+- **Un único cartel, abajo, y el único con marco**: «Le toca a Teresa» y debajo «Describir, quedan 18 palabras». El nombre no se repite arriba.
+- **Carrera**: sin barras de progreso. Camino con pasos bien visibles que se iluminan en el color del equipo al avanzar. Los pastores nunca quedan tapados.
+- **Móvil caído**: un solo aviso por equipo (QR más pequeño con su texto), sin píldora ni frase en el cartel, y sin tapar al pastor.
+
+### Rediseño del resto de pantallas (aprobado por el usuario)
+Idea común: menos marcos y una sola cosa principal por pantalla.
+- **Tele, portada (lo más urgente)**: el portal grande y despejado en el centro, un QR a cada lado y «Campanitas» arriba. Los QR, grandes para escanearse desde lejos. La red y la tecla I, ocultas salvo problema de red; la dirección escrita bajo cada QR se mantiene por si la cámara falla. En modo en línea, el código de sala debe caber sin tapar el portal.
+- **Tele, equipos**: sin rayas de tabla; nombres más grandes, cada lista sobre el color de su equipo. Debe aguantar 20 jugadores y nombres largos.
+- **Tele, explicación de ronda**: sin marcador mientras se explica; ilustración más grande.
+- **Tele, palabra acertada**: solo en el cartel de abajo, con un pequeño salto al entrar. Nada sobre el cielo.
+- **Tele, final y empate**: sin marcador; la escena y un único cartel con el resultado.
+- **Móvil, turno propio**: la palabra sin marco de madera y aún más grande; «Pausa» más discreta, pero fácil de tocar.
+- **Móvil, te toca**: «No está, siguiente persona» como texto pulsable (mínimo 44 px de alto); fuera los dos marcadores.
+- **Móvil, lista de nombres**: se corrige tocando el nombre (con una pista que lo diga); las equis, más suaves, sin perder zona de toque ni la confirmación al borrar.
+- **Móvil, equipo rival**: tiempo y aciertos, grandes; la última palabra acertada solo en la lista, resaltada.
+- **Móvil, resumen**: un botón «Quitar» visible en cada fila, que pasa a «Devolver» si se ha quitado.
+
+### Villancicos de fondo (petición posterior)
+- Suenan **solo por la tele**, generados por código como el resto de sonidos (Web Audio, timbre de caja de música o campanillas con acompañamiento suave). Sin archivos de audio de terceros.
+- Solo melodías tradicionales de dominio público: «Noche de paz», «Adeste fideles», «Campana sobre campana» y «Los peces en el río». Nada de «El tamborilero» (tiene derechos) ni de villancicos con Papá Noel. Contrastar las notas y el ritmo con una partitura, no escribirlas de memoria; si una no se puede contrastar, se deja fuera.
+- **Cuándo**: en portada, reparto, entre turnos y resumen, a volumen bajo, encadenando melodías sin repetir siempre la misma. **Durante el turno, silencio** (fundido corto), para oír las pistas y que destaque la campana final. En pausa, silencio. En el final, «Adeste fideles» algo más presente, sin pisar los demás sonidos.
+- La tecla M de la tele la quita y la pone, y se recuerda al recargar; también un botón pequeño con el ratón. No afecta a la campana ni a los demás sonidos.
+- Arranca con el botón «Empezar» (el navegador exige un gesto). Tras recargar, sigue la misma regla que el resto del sonido. No debe acumular nodos ni afectar a la fluidez en una partida larga.
+- Quien lo implemente no puede oírlo: comprobar notas y duraciones por análisis del audio renderizado y decir claramente que falta escucharlo.
+
 ## Tamaño de la baraja configurable (petición posterior; sustituye a «40 o 60»)
 Lo implementa el paso «baraja configurable», después de la integración 1.
 - **De 20 a 60 palabras, de 4 en 4**, siempre las mismas por categoría (total / 4). Así el total de aciertos es par y la meta `total × 3 / 2 + 1` y el empate exacto siguen valiendo. El máximo sale de la categoría más corta de `baraja.json`: si se añaden palabras, sube solo.
@@ -96,3 +124,4 @@ Varias familias deben poder jugar a la vez, cada una desde su casa, con una web 
 - **Hosting**: un único proceso Node siempre encendido (previsto Render, plan gratuito). Nada de Vercel: sus conexiones pueden caer en instancias distintas y el estado necesitaría una base de datos externa. Se respetan `PORT` y la URL pública (`RENDER_EXTERNAL_URL` o cabeceras del proxy), hay `/salud`, y el servidor no abre navegador.
 - **Reinicio del hosting con disco efímero**: la tele guarda una copia de la partida CIFRADA y autenticada (AES-256-GCM, clave `CLAVE_RESPALDO` del servidor), ilegible para el navegador. Si al reconectar el servidor no conoce la sala, la restaura desde esa copia y queda en pausa. Es opcional: si se complica, fuera y se dice.
 - En línea hay HTTPS, así que funciona Wake Lock de verdad.
+- Al implementarlo (copia cifrada incluida): el modo casa sigue en `servidor/servidor.ts` sin cambios; las salas van aparte. Límites de serie: 100 salas, 12 conexiones por sala y 20 salas nuevas por IP y hora; con el cupo lleno se descarta la sala vacía sin empezar más antigua. La copia caduca a las 24 h, como la sala. La IP sale de las cabeceras del proxy y se puede falsear: el tope de salas es la defensa real. En el ordenador de la tele, «móvil» es pantalla táctil de menos de 600 px de lado corto.

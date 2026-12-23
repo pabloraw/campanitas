@@ -2,8 +2,9 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { urlAsset } from '../compartido/assets.ts';
-import { conectar, type Cliente, type EstadoConexion } from '../compartido/cliente.ts';
+import { conectar, salaDeRuta, type Cliente, type EstadoConexion } from '../compartido/cliente.ts';
 import type { Equipo } from '../compartido/constantes.ts';
+import type { MotivoSinSala } from '../compartido/mensajes.ts';
 import { NOMBRE_EQUIPO } from '../compartido/textos.ts';
 import type { Accion, Evento } from '../compartido/tipos.ts';
 import type { VistaMovil } from '../compartido/vistas.ts';
@@ -16,6 +17,13 @@ import { Cuenta, Explicacion, Final, Pausa, Preparado, ResumenJuega, ResumenRiva
 
 const equipo: Equipo = location.pathname.includes('hoguera') ? 'hoguera' : 'estrella';
 const SIN_EVENTOS: Evento[] = [];
+/** Con sala en la dirección se juega por internet, no por la wifi de casa. */
+const enLinea = salaDeRuta() !== null;
+const SIN_SALA: Record<MotivoSinSala, [string, string]> = {
+  falta: ['Falta el código de la sala', 'Escanead con la cámara el código que sale en la tele.'],
+  desconocida: ['Esta sala no existe o ha caducado', 'Mirad la tele: si enseña un código nuevo, escanead ese.'],
+  llena: ['Esta sala está llena', 'Hay demasiadas pantallas conectadas. Cerrad las que sobren.'],
+};
 
 function App() {
   const [datos, setDatos] = useState<{ v: VistaMovil; eventos: Evento[]; recibidaEn: number } | null>(null);
@@ -23,13 +31,16 @@ function App() {
   const [aviso, setAviso] = useState<{ texto: string; n: number } | null>(null);
   const [cortado, setCortado] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [sinSala, setSinSala] = useState<MotivoSinSala | null>(null);
   const cliente = useRef<Cliente>(null);
 
   useEffect(() => {
     cliente.current = conectar<VistaMovil>({
       rol: 'movil',
       equipo,
+      alSala: setSinSala,
       alVista: (v, eventos, recibidaEn) => {
+        setSinSala(null);
         setDatos({ v, eventos, recibidaEn });
         // La campana suena en la tele; el móvil que juega además vibra.
         if (v.turno?.equipo === v.equipo && eventos.some((e) => e.tipo === 'finTiempo')) vibrar([250, 120, 250]);
@@ -58,7 +69,18 @@ function App() {
   const enviar = (accion: Accion) => cliente.current?.enviar(accion);
 
   let contenido;
-  if (conexion === 'relevado') {
+  if (sinSala) {
+    contenido = (
+      <Pantalla
+        clase="portada"
+        pie={sinSala !== 'falta' && <Boton onPulsar={() => cliente.current?.reintentar()}>Volver a intentarlo</Boton>}
+      >
+        <Arte n={`emblema-${equipo}`} clase="emblema" />
+        <h1>{SIN_SALA[sinSala][0]}</h1>
+        <p>{SIN_SALA[sinSala][1]}</p>
+      </Pantalla>
+    );
+  } else if (conexion === 'relevado') {
     contenido = (
       <Pantalla clase="portada" pie={<Boton onPulsar={() => cliente.current?.usarEsteMovil()}>Usar este móvil</Boton>}>
         <Arte n={`emblema-${equipo}`} clase="emblema" />
@@ -72,7 +94,7 @@ function App() {
         <Arte n={`emblema-${equipo}`} clase="emblema flota" />
         <h1>{NOMBRE_EQUIPO[equipo]}</h1>
         <p>Conectando…</p>
-        {cortado && <p class="nota">El móvil tiene que estar en la misma wifi que la tele.</p>}
+        {cortado && <p class="nota">{enLinea ? 'Comprobad que el móvil tiene internet.' : 'El móvil tiene que estar en la misma wifi que la tele.'}</p>}
       </Pantalla>
     );
   } else {
@@ -95,7 +117,7 @@ function App() {
     }
   }
 
-  const enPartida = conexion !== 'relevado' && !!v;
+  const enPartida = conexion !== 'relevado' && !sinSala && !!v;
   // Durante el turno propio no hay cabecera: todo el sitio es para la palabra.
   const conCabecera = enPartida && v.pantalla !== 'turno-juega';
   const conMenu = conCabecera && v.esAnfitrion && !['bienvenida', 'apuntar'].includes(v.pantalla);
@@ -127,13 +149,13 @@ function App() {
           </div>
         </div>
       )}
-      {conexion === 'conectando' && datos && (
+      {conexion === 'conectando' && datos && !sinSala && (
         <div class={`velo corte ${cortado ? 'visible' : ''}`}>
           {cortado && (
             <div class="dialogo panel-pergamino">
               <h2>Sin conexión</h2>
               <p>Volviendo a conectar… La partida está guardada.</p>
-              <p>Comprobad que el móvil sigue en la wifi.</p>
+              <p>{enLinea ? 'Comprobad que el móvil tiene internet.' : 'Comprobad que el móvil sigue en la wifi.'}</p>
               <Boton clase="oro" onPulsar={() => location.reload()}>Reintentar</Boton>
             </div>
           )}

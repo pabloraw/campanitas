@@ -180,7 +180,39 @@ Ninguna imagen lleva texto. El pivote es el punto de apoyo en píxeles: pies en 
 | `placa-marcador` | 768x384 | sí | corte 96 | border-image 9 partes: marcadores |
 | `textura-papel` | 512x512 | no | 0, 0 | textura repetible sin costuras |
 
+## Modo en línea (salas)
+
+Solo con `MODO=online`. Sin él todo lo anterior queda igual: una partida, sin código y sin copia.
+
+| Archivo | Contenido |
+|---|---|
+| `servidor/salas.ts` | una `crearPartida` por sala: visitantes, límites, caducidad y disco (sin red) |
+| `servidor/enlinea.ts` | HTTP, `/salud`, WebSocket y cabeceras del proxy |
+| `servidor/respaldo.ts` | copia cifrada (AES-256-GCM, clave SHA-256 de `CLAVE_RESPALDO`, atada al código) |
+
+**Rutas.** `/` (tele sin sala), `/s/CÓDIGO` (tele), `/s/CÓDIGO/m/estrella` y `/s/CÓDIGO/m/hoguera` (móviles), `/salud`. `/_app/*` y `/arte/*` como en casa. El HTTP no comprueba la sala; lo hace el WebSocket.
+
+**Código de sala.** 6 caracteres de `ALFABETO_SALA` (sin 0, O, 1, I, L), con `crypto.randomInt`.
+
+**Mensajes** (`compartido/mensajes.ts`), además de los de casa:
+
+| Mensaje | Sentido | Cuándo |
+|---|---|---|
+| `hola` con `sala` | navegador | el cliente la saca de la dirección |
+| `sala.crear` | tele | botón «Empezar» en `/` |
+| `sala {sala}` | servidor | creada o recuperada; la tele cambia la dirección sin recargar y manda `hola` |
+| `sinSala {motivo}` | servidor | `falta` (sin código), `desconocida` (no existe o caducó), `llena` |
+| `copia {datos}` | servidor, solo teles | en cada cambio y cada segundo con el reloj en marcha |
+| `sala.restaurar {sala, copia}` | tele | tras `desconocida`, si tiene copia en `localStorage` |
+
+**Aislamiento.** Un socket está como mucho en una sala y sus mensajes solo llegan a la `Partida` de esa sala. Cada sala guarda en `DIR_ESTADO/salas/CÓDIGO/` (sin `fsync`) y se lee del disco cuando alguien la pide; un turno en marcha vuelve en pausa.
+
+**Límites** (`LIMITES` en `salas.ts`): 100 salas, 12 conexiones por sala, 20 salas nuevas por IP y hora, mensajes de 4 KB (32 KB solo `sala.restaurar`), 24 h sin nadie conectado. Con el cupo lleno se descarta la sala sin empezar que lleve más tiempo vacía.
+
+**Servidor.** `PORT` (o `PUERTO`), dirección de los QR de `--url`, `URL_PUBLICA`, `RENDER_EXTERNAL_URL` o las cabeceras `x-forwarded-*`; no abre navegador. En producción, `npm run build` y `npm run produccion` (`render.yaml`).
+
 ## Cambios
 
 - tele: `VistaTele` añade `jugadores` (la tele necesita los nombres durante el registro; `equipos` va vacío hasta el reparto). El servidor no cambia: usa `vistaTele`.
+- salas: mensajes nuevos (ver «Modo en línea»); `Dependencias` de `partida.ts` admite `sellar`; `Cliente` añade `crearSala` y `reintentar`, y `OpcionesCliente`, `alSala`. `PROTOCOLO` sigue en 1: todo es añadido.
 - baraja configurable: `config.cartas` pasa a número y se añade `config.cartasManual`; desaparece `OPCIONES_CARTAS`; `VistaBase` añade `ajuste`; `EntornoVista` pide `maxCartas`.

@@ -38,7 +38,8 @@ export function Boton({ clase = 'principal', onPulsar, disabled, children, etiqu
   children: ComponentChildren;
   etiqueta?: string;
 }) {
-  const ultimo = useRef(0);
+  // Con 0, un toque en los primeros 400 ms de la página se perdía.
+  const ultimo = useRef(-Infinity);
   return (
     <button
       type="button"

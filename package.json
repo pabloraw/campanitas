@@ -11,7 +11,9 @@
     "nueva": "node herramientas/arrancar.mjs --nueva",
     "dev": "node herramientas/dev.mjs",
     "build": "vite build",
+    "produccion": "node servidor/main.ts",
     "e2e": "node herramientas/e2e.mjs",
+    "e2e:enlinea": "node herramientas/e2e-enlinea.mjs",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.servidor.json",
     "test": "node --test \"compartido/**/*.test.ts\" \"servidor/**/*.test.ts\""
   },

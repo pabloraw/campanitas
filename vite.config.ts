@@ -9,8 +9,9 @@ export default defineConfig({
     configureServer(s) {
       s.middlewares.use((req, _res, next) => {
         const [ruta, q] = (req.url ?? '/').split('?');
-        if (ruta === '/' || ruta === '/tele') req.url = '/tele/index.html';
-        else if (ruta === '/m/estrella' || ruta === '/m/hoguera') req.url = '/movil/index.html';
+        // `/s/CÓDIGO` es del modo en línea.
+        if (/^(\/|\/tele|\/s\/\w+)$/.test(ruta!)) req.url = '/tele/index.html';
+        else if (/^(\/s\/\w+)?\/m\/(estrella|hoguera)$/.test(ruta!)) req.url = '/movil/index.html';
         if (q && req.url !== ruta) req.url += `?${q}`;
         next();
       });
