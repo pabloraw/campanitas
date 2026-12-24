@@ -421,3 +421,19 @@ test('una sala rota no arrastra a las demás', async (t) => {
   assert.equal(sana.vista<VistaTele>().fase, 'pausa');
   assert.ok(readFileSync(join(m.dir, 'salas', b.codigo, 'partida.json'), 'utf8').includes('Beta'));
 });
+
+test('ir probando códigos corta el socket y veta la IP; insistir en el mismo no', async (t) => {
+  const m = mundo(t, { limites: { fallosPorSocket: 3, fallosPorIp: 5 } });
+  const real = await m.familia('Alfa');
+  const movil = m.navegador('2.2.2.2');
+  for (let i = 0; i < 20; i++) await movil.hola('estrella', 'ZZZZZZ');
+  assert.equal(movil.cerrado, false, 'un móvil que reintenta su sala caducada no molesta');
+  const curioso = m.navegador('3.3.3.3');
+  for (const c of ['AAAAAA', 'BBBBBB', 'CCCCCC', 'DDDDDD']) await curioso.hola('estrella', c);
+  assert.equal(curioso.cerrado, true);
+  const otro = m.navegador('3.3.3.3');
+  await otro.hola('estrella', 'EEEEEE');
+  await otro.hola('estrella', real.codigo);
+  assert.equal(otro.cerrado, true, 'vetada: ni siquiera un acierto');
+  assert.equal(otro.ultimo('vista'), undefined);
+});

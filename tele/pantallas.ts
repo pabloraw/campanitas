@@ -1,6 +1,6 @@
 // Los paneles de cada fase. `montar` crea el panel y devuelve cómo actualizarlo sin volver a animarlo.
 import { EQUIPOS, MIN_JUGADORES, otroEquipo, type Equipo } from '../compartido/constantes.ts';
-import { NOMBRE_EQUIPO, REGLAS } from '../compartido/textos.ts';
+import { motivoVigente, NOMBRE_EQUIPO, REGLAS } from '../compartido/textos.ts';
 import type { VistaTele } from '../compartido/vistas.ts';
 import { ajustar, arte, h, texto } from './dom.ts';
 
@@ -123,16 +123,18 @@ function reparto(): Pantalla {
       const nueva = JSON.stringify(v.equipos);
       if (nueva === firma) return;
       firma = nueva;
+      // Una o dos columnas, igual para los dos equipos: con 10 y 11 no quedan desparejos.
+      const dos = Math.max(...EQUIPOS.map((e) => v.equipos[e].length)) > 10;
       for (const c of columnas) {
         const n = v.equipos[c.e].length;
-        c.lista.className = `miembros ${n > 10 ? 'dos' : 'una'}`;
-        c.lista.style.gridTemplateRows = `repeat(${n > 10 ? Math.ceil(n / 2) : n || 1}, 1fr)`;
+        c.lista.className = `miembros ${dos ? 'dos' : 'una'}`;
+        c.lista.style.gridTemplateRows = `repeat(${dos ? Math.ceil(n / 2) : n || 1}, 1fr)`;
         c.lista.replaceChildren(...v.equipos[c.e].map((j, i) => {
           const li = h('li', '', j.nombre);
           li.style.animationDelay = `${i * 45}ms`;
           return li;
         }));
-        for (const li of c.lista.children) ajustar(li as HTMLElement, n > 10 ? 52 : n > 8 ? 58 : 66, 28);
+        for (const li of c.lista.children) ajustar(li as HTMLElement, dos ? 52 : n > 8 ? 58 : 66, 28);
       }
     },
   };
@@ -184,7 +186,9 @@ function cuenta(): Pantalla & { numero: (n: number) => void } {
   };
 }
 
-function resumen(): Pantalla & { motivo: (texto: string) => void } {
+const MOTIVO = { tiempo: 'Se acabó el tiempo', mazo: 'No quedan palabras', meta: '¡Han llegado al portal!' };
+
+function resumen(): Pantalla {
   const motivo = h('div', 'motivo');
   const titulo = h('h1');
   const lista = h('div', 'palabras');
@@ -194,8 +198,9 @@ function resumen(): Pantalla & { motivo: (texto: string) => void } {
   let firma = '';
   return {
     el,
-    motivo(t) { texto(motivo, t); },
     actualizar(v) {
+      const m = v.motivo && v.turno ? motivoVigente(v.motivo, v.puntos[v.turno.equipo], v.meta, v.restantes) : null;
+      texto(motivo, m ? MOTIVO[m] : 'Turno terminado');
       const a = v.aciertosTurno;
       texto(titulo, a.length === 0 ? 'Turno sin aciertos' : a.length === 1 ? '1 campanita' : `${a.length} campanitas`);
       const n = v.turno?.pases ?? 0;
@@ -254,4 +259,3 @@ export function montar(v: VistaTele): Pantalla {
   return FABRICAS[v.fase](v);
 }
 export type PantallaCuenta = ReturnType<typeof cuenta>;
-export type PantallaResumen = ReturnType<typeof resumen>;

@@ -20,13 +20,19 @@ export interface Limites {
   salas: number;
   /** Conexiones a la vez en una sala: dos móviles, teles y algún relevado. */
   porSala: number;
+  /** Sockets a la vez desde una misma IP (una casa son 3 o 4; con CGNAT, varias casas). */
+  conexionesPorIp: number;
   creacionesPorIp: number;
   ventanaMs: number;
   caducaMs: number;
+  /** Códigos inexistentes distintos que puede probar un socket, y una IP por ventana, antes de cortarle. */
+  fallosPorSocket: number;
+  fallosPorIp: number;
 }
 
 export const LIMITES: Limites = {
-  salas: 100, porSala: 12, creacionesPorIp: 20, ventanaMs: 60 * 60 * 1000, caducaMs: CADUCIDAD_SALA_MS,
+  salas: 100, porSala: 12, conexionesPorIp: 40, creacionesPorIp: 20, ventanaMs: 60 * 60 * 1000, caducaMs: CADUCIDAD_SALA_MS,
+  fallosPorSocket: 10, fallosPorIp: 30,
 };
 
 export interface DependenciasSalas {
@@ -54,6 +60,7 @@ export interface Puerta {
   /** Los mensajes se atienden en orden; la promesa acaba cuando este ya está atendido. */
   recibir: (crudo: string) => Promise<void>;
   cerrar: () => void;
+  enSala: () => boolean;
 }
 
 export interface Salas {
@@ -78,6 +85,7 @@ interface Visitante extends Visita {
   sala: Sala | null;
   senal: number;
   fuera: boolean;
+  fallidos: Set<string>;
 }
 
 /** Al recuperar, un turno en marcha queda en pausa y no hereda el bloqueo de doble toque. */
@@ -95,12 +103,32 @@ export function crearSalas(dep: DependenciasSalas): Salas {
   /** Todas las que existen, en memoria o solo en disco. */
   const existentes = new Set<string>(existsSync(raiz) ? readdirSync(raiz).filter(esCodigoSala) : []);
   const creadas = new Map<string, number[]>();
+  /** Por IP: código inexistente probado y cuándo. Cuentan los distintos; insistir en el mismo no. */
+  const fallos = new Map<string, Map<string, number>>();
   const visitantes = new Set<Visitante>();
 
   function enviar(v: Visitante, m: MensajeServidor) {
     try { v.enlace.enviar(m); } catch { /* el cierre ya llegará */ }
   }
   const sinSala = (v: Visitante, motivo: MotivoSinSala) => enviar(v, { t: 'sinSala', motivo });
+
+  function fallosDe(ip: string): Map<string, number> {
+    const lista = fallos.get(ip) ?? new Map<string, number>();
+    for (const [codigo, t] of lista) if (dep.ahora() - t >= lim.ventanaMs) lista.delete(codigo);
+    return lista;
+  }
+
+  /** La sala no existe. A quien va probando códigos se le corta. */
+  function noExiste(v: Visitante, codigo: string) {
+    const lista = fallosDe(v.ip);
+    lista.set(codigo, dep.ahora());
+    fallos.set(v.ip, lista);
+    v.fallidos.add(codigo);
+    if (v.fallidos.size > lim.fallosPorSocket) return v.enlace.cerrar();
+    sinSala(v, 'desconocida');
+  }
+  /** Con demasiados fallos, esa IP ya no puede ni preguntar: un acierto tampoco le serviría. */
+  const vetada = (v: Visitante) => fallosDe(v.ip).size >= lim.fallosPorIp;
 
   async function conexionDe(base: string, codigo: string): Promise<ConexionTele> {
     const publica = (dep.url ?? base).replace(/\/+$/, '');
@@ -172,6 +200,7 @@ export function crearSalas(dep: DependenciasSalas): Salas {
     for (const s of [...salas.values()])
       if (!s.dentro.size && ahora - s.vaciaDesde > lim.caducaMs) borrar(s.codigo);
     for (const codigo of [...existentes]) if (!salas.has(codigo) && caducadaEnDisco(codigo)) borrar(codigo);
+    for (const ip of fallos.keys()) if (!fallosDe(ip).size) fallos.delete(ip);
     for (const [ip, veces] of creadas) if (veces.every((t) => ahora - t >= lim.ventanaMs)) creadas.delete(ip);
   }
 
@@ -207,10 +236,11 @@ export function crearSalas(dep: DependenciasSalas): Salas {
 
   /** El servidor se reinició sin disco: la tele devuelve la copia cifrada. */
   async function recuperar(v: Visitante, codigo: string, copia: string) {
-    if (!esCodigoSala(codigo)) return sinSala(v, 'desconocida');
+    if (vetada(v)) return v.enlace.cerrar();
+    if (!esCodigoSala(codigo)) return noExiste(v, codigo);
     if (!(await abrir(codigo, v.base))) {
       const estado = respaldo?.abrir(codigo, copia, dep.ahora(), lim.caducaMs);
-      if (!estado) return sinSala(v, 'desconocida');
+      if (!estado) return noExiste(v, codigo);
       if (!hacerSitio()) return lleno(v);
       await montar(codigo, reanudable(estado), v.base);
     }
@@ -231,11 +261,12 @@ export function crearSalas(dep: DependenciasSalas): Salas {
       salir(v);
       return sinSala(v, 'falta');
     }
+    if (v.sala?.codigo !== codigo && vetada(v)) return v.enlace.cerrar();
     const sala = esCodigoSala(codigo) ? await abrir(codigo, v.base) : null;
     if (v.fuera) return;
     if (!sala) {
       salir(v);
-      return sinSala(v, 'desconocida');
+      return noExiste(v, codigo);
     }
     if (v.sala !== sala) {
       salir(v);
@@ -260,7 +291,7 @@ export function crearSalas(dep: DependenciasSalas): Salas {
 
   return {
     entrar(enlace, visita) {
-      const v: Visitante = { ...visita, enlace, sala: null, senal: dep.ahora(), fuera: false };
+      const v: Visitante = { ...visita, enlace, sala: null, senal: dep.ahora(), fuera: false, fallidos: new Set() };
       visitantes.add(v);
       let cola: Promise<void> = Promise.resolve();
       return {
@@ -268,6 +299,7 @@ export function crearSalas(dep: DependenciasSalas): Salas {
           cola = cola.then(() => procesar(v, crudo)).catch((e: Error) => console.error(`Mensaje ignorado: ${e.message}`));
           return cola;
         },
+        enSala: () => v.sala !== null,
         cerrar() {
           v.fuera = true;
           visitantes.delete(v);

@@ -63,6 +63,8 @@ export type VistaTele = VistaBase & {
   /** Lista de inscritos, para que se vean aparecer en la tele durante el registro. */
   jugadores: Jugador[];
   aciertosTurno: PalabraRevelada[];
+  /** Solo en fase 'resumen': la tele recargada también sabe por qué acabó el turno. */
+  motivo: MotivoResumen | null;
   conexion: ConexionTele;
 };
 
@@ -152,7 +154,10 @@ function base(s: Estado, env: EntornoVista): VistaBase {
 }
 
 export function vistaTele(s: Estado, env: EntornoVista, conexion: ConexionTele): VistaTele {
-  return { ...base(s, env), tipo: 'tele', jugadores: s.jugadores, aciertosTurno: aciertosVisibles(s), conexion };
+  return {
+    ...base(s, env), tipo: 'tele', jugadores: s.jugadores, aciertosTurno: aciertosVisibles(s),
+    motivo: s.fase === 'resumen' ? s.motivoResumen : null, conexion,
+  };
 }
 
 function pantallaMovil(s: Estado, equipo: Equipo, env: EntornoVista): PantallaMovil {

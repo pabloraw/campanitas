@@ -68,7 +68,7 @@ export function crearHud() {
       texto(quien, `Le toca a ${v.turno.persona}`);
       const quedan = v.restantes === 1 ? 'queda 1 palabra' : `quedan ${v.restantes} palabras`;
       texto(detalle, `${REGLAS[v.ronda].titulo}, ${quedan}`);
-      if (conCartel) ajustar(quien, 80, 44);
+      if (conCartel) ajustar(quien, 80, 34);
     },
     /** Acierto, pase o deshacer: un momento en la segunda línea del cartel, nunca sobre el cielo. */
     avisar(mensaje: string, clase: ClaseAviso, ms: number) {

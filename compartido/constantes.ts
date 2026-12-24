@@ -43,6 +43,10 @@ export const MAX_NOMBRE = 20;
 export const CUENTA_ATRAS_MS = 3000;
 export const BLOQUEO_SERVIDOR_MS = 300;
 export const BLOQUEO_MOVIL_MS = 400;
+/** Toques ignorados en el móvil al cambiar de pantalla. */
+export const BLOQUEO_PANTALLA_MS = 700;
+/** En el resumen, «Confirmar» y «Quitar» tardan más en activarse: decide quién gana. */
+export const BLOQUEO_RESUMEN_MS = 1500;
 export const PAUSA_POR_DESCONEXION_MS = 5000;
 export const LATIDO_MS = 2000;
 export const SIN_SENAL_MS = 6000;

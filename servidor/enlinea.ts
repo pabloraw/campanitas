@@ -33,10 +33,16 @@ const ahora = () => Math.round(performance.timeOrigin + performance.now());
 const primera = (cabecera: string | string[] | undefined) =>
   String((Array.isArray(cabecera) ? cabecera[0] : cabecera) ?? '').split(',')[0]!.trim();
 
-/** IP del visitante según el proxy. Solo sirve para frenar la creación de salas. */
-const ipDe = (req: IncomingMessage) =>
-  primera(req.headers['cf-connecting-ip']) || primera(req.headers['true-client-ip'])
-  || primera(req.headers['x-forwarded-for']) || req.socket.remoteAddress || '?';
+const ultima = (cabecera: string | string[] | undefined) => String(cabecera ?? '').split(',').at(-1)!.trim();
+
+/**
+ * IP del visitante según el proxy, para los frenos por IP. `cf-connecting-ip` la pone Cloudflare
+ * (delante de Render) pisando la del navegador; de `x-forwarded-for` solo vale lo último, que es lo
+ * que añade el proxy: lo anterior lo escribe quien quiera.
+ */
+export const ipDe = (req: IncomingMessage) =>
+  primera(req.headers['cf-connecting-ip']) || ultima(req.headers['x-forwarded-for'])
+  || req.socket.remoteAddress || '?';
 
 export function baseDe(req: IncomingMessage): string {
   const host = primera(req.headers['x-forwarded-host']) || primera(req.headers.host);
@@ -76,19 +82,32 @@ export async function arrancarEnLinea(op: OpcionesEnLinea): Promise<ServidorEnLi
   });
   const limites = { ...LIMITES, ...op.limites };
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MENSAJE_COPIA });
+  /** Conexiones abiertas, de la más antigua a la más nueva. */
+  const abiertas = new Map<WebSocket, { ip: string; enSala: () => boolean }>();
   http.on('upgrade', (req, socket, cabeza) => {
     socket.on('error', () => socket.destroy());
-    if ((req.url ?? '').split('?')[0] !== '/ws' || wss.clients.size >= limites.salas * limites.porSala)
-      return void socket.destroy();
+    if ((req.url ?? '').split('?')[0] !== '/ws') return void socket.destroy();
+    const ip = ipDe(req);
+    let suyas = 0;
+    for (const c of abiertas.values()) if (c.ip === ip) suyas++;
+    if (suyas >= limites.conexionesPorIp) return void socket.destroy();
+    // Lleno: sobra la conexión más antigua que no está en ninguna sala, no la familia que llega.
+    if (abiertas.size >= limites.salas * limites.porSala) {
+      const sobra = [...abiertas].find(([, c]) => !c.enSala())?.[0];
+      if (!sobra) return void socket.destroy();
+      abiertas.delete(sobra);
+      sobra.terminate();
+    }
     wss.handleUpgrade(req, socket, cabeza, (ws) => {
       const enlace: Enlace = {
         enviar: (m) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); },
         cerrar: () => ws.terminate(),
       };
-      const puerta = salas.entrar(enlace, { ip: ipDe(req), base: baseDe(req) });
+      const puerta = salas.entrar(enlace, { ip, base: baseDe(req) });
+      abiertas.set(ws, { ip, enSala: puerta.enSala });
       ws.on('message', (datos) => void puerta.recibir(String(datos)));
       ws.on('error', () => ws.terminate());
-      ws.on('close', () => puerta.cerrar());
+      ws.on('close', () => { abiertas.delete(ws); puerta.cerrar(); });
     });
   });
 

@@ -162,7 +162,8 @@
     }
   },
   "pastor": {
-    "escalaBase": 0.86
+    "escalaBase": 0.86,
+    "tramo": 0.75
   },
   "oveja": {
     "escalaBase": 0.78,

@@ -82,7 +82,11 @@ const foto = async (p, nombre) => {
 };
 const fase = (p, f, ms) => hasta(`${p.nombre} en «${f}»`, () => p.vista?.fase === f, ms);
 const boton = (p, texto) => p.page.getByRole('button', { name: texto, exact: true });
-const pulsar = (p, texto) => boton(p, texto).click();
+/** Al cambiar de pantalla el móvil ignora los toques un momento. */
+const libre = (p) => p.page.waitForFunction(() => !document.documentElement.hasAttribute('data-recien'));
+/** Toca cuando el botón ya está y el móvil atiende, como haría una persona. */
+const clic = async (p, elemento) => { await elemento.waitFor(); await libre(p); await elemento.click(); };
+const pulsar = (p, texto) => clic(p, boton(p, texto));
 /** El título se ve entero dentro de la pantalla, no solo existe. */
 async function titulo(p, texto) {
   const h = p.page.getByRole('heading', { name: texto });
@@ -124,6 +128,8 @@ async function preparar(f, anfitrion) {
   if (f.n === 'a') await foto(a, '04-bienvenida');
   await pulsar(a, 'Apuntar jugadores');
   const casilla = a.page.locator('#nombre');
+  await casilla.waitFor();
+  await libre(a);
   for (const n of f.nombres) { await casilla.fill(n); await casilla.press('Enter'); }
   await hasta('los nombres', () => f.tele.vista.jugadores.length === f.nombres.length);
   await a.page.locator('.ajustes').getByRole('button', { name: 'Menos palabras' }).click();
@@ -185,7 +191,7 @@ async function hastaElFinal(f) {
     if (f.tele.vista.fase !== 'turno') await empezarTurno(f);
     while (f.tele.vista.fase === 'turno') await jugada(f, '.acertar');
     await fase(f.tele, 'resumen');
-    await juega(f).page.locator('.pantalla:has(.boton.principal) .pie button', { hasText: /^Confirmar/ }).click();
+    await clic(juega(f), juega(f).page.locator('.pantalla:has(.boton.principal) .pie button', { hasText: /^Confirmar/ }));
     await hasta('resumen confirmado', () => f.tele.vista.fase !== 'resumen');
   }
   const { puntos, ganador, meta } = f.tele.vista;

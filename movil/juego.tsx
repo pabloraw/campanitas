@@ -1,7 +1,7 @@
 // Durante la partida: ronda, turno, vigilancia, pausa, resumen y final.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { BLOQUEO_MOVIL_MS } from '../compartido/constantes.ts';
-import { NOMBRE_EQUIPO, REGLAS } from '../compartido/textos.ts';
+import { BLOQUEO_MOVIL_MS, BLOQUEO_RESUMEN_MS } from '../compartido/constantes.ts';
+import { motivoVigente, NOMBRE_EQUIPO, REGLAS } from '../compartido/textos.ts';
 import type { Accion, Evento, MotivoResumen } from '../compartido/tipos.ts';
 import type { PalabraRevelada } from '../compartido/vistas.ts';
 import { vibrar } from './dispositivo.ts';
@@ -210,15 +210,21 @@ const MOTIVO: Record<MotivoResumen, string> = {
 
 export function ResumenJuega({ v, enviar }: Props<'resumen-juega'>) {
   const cuentan = v.aciertos.filter((a) => !a.anulado).length;
+  const [listo, setListo] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setListo(true), BLOQUEO_RESUMEN_MS);
+    return () => clearTimeout(t);
+  }, []);
+  const motivo = motivoVigente(v.motivo, v.puntos[v.equipo], v.meta, v.restantes);
   return (
-    <Pantalla pie={<Boton onPulsar={() => enviar({ tipo: 'resumen.confirmar' })}>{cuentan === 1 ? 'Confirmar 1 acierto' : `Confirmar ${cuentan} aciertos`}</Boton>}>
-      <h1>{MOTIVO[v.motivo]}</h1>
+    <Pantalla pie={<Boton disabled={!listo} onPulsar={() => enviar({ tipo: 'resumen.confirmar' })}>{cuentan === 1 ? 'Confirmar 1 acierto' : `Confirmar ${cuentan} aciertos`}</Boton>}>
+      <h1>{motivo ? MOTIVO[motivo] : 'Turno terminado'}</h1>
       <p>{v.aciertos.length ? 'Si alguna no vale, quitadla.' : 'Esta vez no ha habido aciertos.'}</p>
       {v.aciertos.length > 0 && (
         <ul class="correccion">
           {v.aciertos.map(({ palabra, anulado }) => (
             <li key={palabra.id}>
-              <button type="button" aria-pressed={!anulado} onClick={() => enviar({ tipo: 'resumen.alternar', palabraId: palabra.id })}>
+              <button type="button" disabled={!listo} aria-pressed={!anulado} onClick={() => enviar({ tipo: 'resumen.alternar', palabraId: palabra.id })}>
                 <span class="marca">{!anulado && <Arte n="icono-acertar" />}</span>
                 <span class="texto">{palabra.texto}</span>
                 <span class="accion">{anulado ? 'Devolver' : 'Quitar'}</span>
@@ -234,9 +240,10 @@ export function ResumenJuega({ v, enviar }: Props<'resumen-juega'>) {
 export function ResumenRival({ v }: Props<'resumen-rival'>) {
   const n = v.aciertosTurno.length;
   const pases = v.turno?.pases ?? 0;
+  const motivo = v.turno ? motivoVigente(v.motivo, v.puntos[v.turno.equipo], v.meta, v.restantes) : v.motivo;
   return (
     <Pantalla pie={<p class="espera">El otro equipo está revisando su turno.</p>}>
-      <h1>{v.motivo === 'meta' ? '¡Han llegado al portal!' : MOTIVO[v.motivo]}</h1>
+      <h1>{motivo === 'meta' ? '¡Han llegado al portal!' : motivo ? MOTIVO[motivo] : 'Turno terminado'}</h1>
       <p>{v.turno?.persona}: {n === 1 ? '1 acierto' : `${n} aciertos`} y {pases === 1 ? '1 pase' : `${pases} pases`}.</p>
       {n > 0 && (
         <div class="panel-pergamino aciertos">

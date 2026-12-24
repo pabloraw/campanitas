@@ -12,7 +12,7 @@ import { arte, h } from './dom.ts';
 import { crearEscena } from './escena-tele.ts';
 import { crearHud } from './hud.ts';
 import * as musica from './musica.ts';
-import { montar, type Pantalla, type PantallaCuenta, type PantallaResumen } from './pantallas.ts';
+import { montar, type Pantalla, type PantallaCuenta } from './pantallas.ts';
 import { crearParticulas } from './particulas.ts';
 import * as son from './sonido.ts';
 
@@ -253,9 +253,6 @@ function rotulo(mensaje: string, clase: string, ms: number) {
     { duration: ms, fill: 'forwards' }).onfinish = () => el.remove();
 }
 
-/** Por qué se ha cortado el turno: se cuenta en el resumen, sin rótulos. */
-let motivo = '';
-
 /** Cuándo suena la música: en el turno, bajita en la portada y el reparto, y «Adeste» al final. */
 const AMBIENTE: Record<VistaTele['fase'], musica.Ambiente> = {
   bienvenida: 'fondo', apuntando: 'fondo', reparto: 'fondo', explicacion: 'silencio', preparado: 'silencio',
@@ -288,18 +285,12 @@ function atender(ev: Evento) {
     case 'finTiempo':
       son.campanaFin();
       hud.finTiempo();
-      motivo = 'Se acabó el tiempo';
       break;
     case 'mazoAgotado':
-      son.campanaFin();
-      motivo = 'No quedan palabras';
-      break;
     case 'metaAlcanzada':
       son.campanaFin();
-      motivo = '¡Han llegado al portal!';
       break;
     case 'inicioTurno':
-      motivo = '';
       son.tic(true);
       rotulo('¡Ya!', 'ya', 900);
       break;
@@ -355,7 +346,6 @@ export function alVista(v: VistaTele, eventos: Evento[], cuando: number) {
   marcar();
   hud.actualizar(v);
   pantalla!.actualizar(v);
-  if (v.fase === 'resumen') (pantalla as PantallaResumen).motivo(motivo);
   revisarRescates(v);
 }
 
@@ -392,8 +382,8 @@ function bucle(ahora: number) {
   });
   if (!v) return;
   const ms = restanteAhora(v.reloj, recibidaEn);
-  // En el resumen el reloj se queda como acabó el turno.
-  if (v.fase !== 'resumen') hud.tiempo(v.reloj ? ms : v.config.segundos * 1000, !!v.reloj?.corriendo);
+  // En el resumen el reloj está parado como acabó el turno, también si la tele se acaba de recargar.
+  hud.tiempo(v.reloj ? ms : v.config.segundos * 1000, !!v.reloj?.corriendo);
   if (v.fase === 'cuenta' && v.cuentaMs !== null) {
     const n = Math.max(1, Math.ceil((v.cuentaMs - (performance.now() - recibidaEn)) / 1000));
     (pantalla as PantallaCuenta).numero(n);

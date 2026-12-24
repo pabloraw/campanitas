@@ -412,6 +412,7 @@ input::placeholder { color: #8a7458; }
   text-align: left;
   text-shadow: none;
 }
+.correccion button:disabled { opacity: 0.6; }
 .correccion .marca { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 3px solid #8a6a3a; display: grid; place-items: center; }
 .correccion button[aria-pressed='true'] .marca { background: var(--acierto); border-color: var(--acierto); }
 .correccion .marca img { width: 30px; height: 30px; }
@@ -454,6 +455,18 @@ input::placeholder { color: #8a7458; }
 @media (max-height: 600px) {
   .turno-de > p:last-child { display: none; }
   .preparado .datos { font-size: 1rem; }
+}
+
+/* Vigilando en un móvil bajo: que la lista de aciertos, que es lo que importa, tenga sitio. */
+@media (max-height: 700px) {
+  .rival .cuerpo { gap: 6px; padding-block: 8px; }
+  .rival .centrado { gap: 6px; }
+  .rival .reloj.enorme { font-size: 3.4rem; }
+  .rival .aviso-jugada { min-height: 56px; }
+  .rival .destello { flex-direction: row; align-items: center; justify-content: center; gap: 10px; padding: 4px 8px; }
+  .rival .destello strong { font-size: 1.6rem; }
+  .rival .destello span { font-size: 0.95rem; line-height: 1.15; }
+  .rival .pie { padding-block: 4px 8px; }
 }
 
 /* Pantallas bajas (320x568) */

@@ -17,6 +17,11 @@ Ante cada duda se ha elegido lo más sencillo y fiable. Lo escrito aquí es vinc
 - **Baraja**: el mismo número de palabras de cada categoría, al azar (ver «Tamaño de la baraja configurable»).
 - **Dobles toques**: cada acción lleva el número de secuencia de la palabra, así un mensaje repetido no cuenta dos veces. Además, 400 ms de bloqueo en el móvil y 300 ms en el servidor.
 
+- **Cambio de pantalla en el móvil**: 0,7 s sin atender toques (salvo al abrir o recargar), para que un doble toque o quien venía pulsando deprisa no se salte nada. En el resumen, «Confirmar» y «Quitar» salen desactivados 1,5 s.
+- **Resumen corregido**: si al quitar un acierto ya no se llega a la meta (o vuelve una palabra al mazo agotado), el título pasa a «Turno terminado».
+- **Camino en la tele**: quien no ha llegado recorre como mucho el 75 % del dibujo (`pastor.tramo` en `escena.json`); el último trecho es solo de quien llega.
+- **En línea, frenos por IP**: 40 conexiones; tras 10 códigos inexistentes distintos se corta el socket, y con 30 en una hora la IP no puede entrar en salas. Con el servidor lleno se cierra la conexión sin sala más antigua. La IP es `cf-connecting-ip` o, si falta, el último valor de `x-forwarded-for` (sin confirmar en la documentación de Render; sin proxy delante, las cabeceras se pueden falsear).
+
 ## Conexión y pausas
 - **Un móvil por equipo**: si otro escanea el mismo QR, toma el relevo y el anterior ve un aviso con el botón «Usar este móvil». Así se puede cambiar de móvil si uno se queda sin batería, y un espía se delata.
 - **Anfitrión**: el móvil que pulsa «Apuntar jugadores» lleva también la configuración, el reparto y «Empezar». Si se desconecta, el otro puede tomar el control.

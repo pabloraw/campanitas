@@ -10,6 +10,7 @@ import type { Accion, Evento } from '../compartido/tipos.ts';
 import type { VistaMovil } from '../compartido/vistas.ts';
 import '../compartido/tema.css';
 import './estilo.css';
+import { bloquearToques } from './bloqueo.ts';
 import { prepararDispositivo, vibrar } from './dispositivo.ts';
 import { Arte, Boton, Pantalla } from './piezas.tsx';
 import { Apuntar, Bienvenida, Esperar, Reparto } from './preparacion.tsx';
@@ -35,12 +36,16 @@ function App() {
   const cliente = useRef<Cliente>(null);
 
   useEffect(() => {
+    let pantalla: string | null = null;
     cliente.current = conectar<VistaMovil>({
       rol: 'movil',
       equipo,
       alSala: setSinSala,
       alVista: (v, eventos, recibidaEn) => {
         setSinSala(null);
+        // La primera vista (abrir o recargar) no bloquea: no venía nadie pulsando.
+        if (pantalla !== null && pantalla !== v.pantalla) bloquearToques();
+        pantalla = v.pantalla;
         setDatos({ v, eventos, recibidaEn });
         // La campana suena en la tele; el móvil que juega además vibra.
         if (v.turno?.equipo === v.equipo && eventos.some((e) => e.tipo === 'finTiempo')) vibrar([250, 120, 250]);

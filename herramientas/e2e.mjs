@@ -79,7 +79,16 @@ const foto = async (p, nombre) => {
 };
 const fase = (p, f, ms) => hasta(`${p.nombre} en «${f}»`, () => p.vista?.fase === f, ms);
 const boton = (p, texto) => p.page.getByRole('button', { name: texto, exact: true });
-const pulsar = async (p, texto) => { await boton(p, texto).click(); await dormir(PAUSA); };
+/** Al cambiar de pantalla el móvil ignora los toques un momento. */
+const libre = (p) => p.page.waitForFunction(() => !document.documentElement.hasAttribute('data-recien'));
+/** Toca cuando el botón ya está y el móvil atiende, como haría una persona. */
+const clic = async (p, elemento) => { await elemento.waitFor(); await libre(p); await elemento.click(); };
+const pulsar = async (p, texto) => { await clic(p, boton(p, texto)); await dormir(PAUSA); };
+/** Toque sin miramientos en el punto donde esté, aunque el botón esté desactivado. */
+const toqueEn = async (p, elemento) => {
+  const c = await elemento.boundingBox();
+  await p.page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
+};
 
 await arrancar();
 const navegador = await chromium.launch({ channel: 'chrome', headless: !process.env.E2E_VER });
@@ -125,6 +134,8 @@ try {
   const nombres = ['Abuela Carmen', 'Abuelo José', 'María del Carmen', 'Pablo', 'Lucía', 'Javier', 'Ana', 'Manuel',
     'Rocío', 'Antonio', 'Inmaculada', 'Francisco Javier', 'Elena', 'Álvaro', 'Teresa', 'Miguel', 'Sofía', 'Juan', 'Marta', 'Pedro'];
   const casilla = estrella.page.locator('#nombre');
+  await casilla.waitFor();
+  await libre(estrella);
   for (const n of nombres) { await casilla.fill(n); await casilla.press('Enter'); }
   await hasta('20 nombres', () => tele.vista.jugadores.length === 20);
   await estrella.page.locator('button.quien', { hasText: 'Pedro' }).click();
@@ -171,8 +182,15 @@ try {
   await hasta('turnos de 30', () => tele.vista.config.segundos === 30);
 
   paso('Reparto, con recarga de la tele');
-  await pulsar(estrella, 'Formar los equipos');
+  // Doble toque: el segundo cae sobre «Empezar», recién aparecido, y no debe contar.
+  await libre(estrella);
+  const formar = await boton(estrella, 'Formar los equipos').boundingBox();
+  await estrella.page.touchscreen.tap(formar.x + formar.width / 2, formar.y + formar.height / 2);
+  await boton(estrella, 'Empezar').waitFor();
+  await toqueEn(estrella, boton(estrella, 'Empezar'));
   await fase(tele, 'reparto');
+  await dormir(400);
+  assert.equal(tele.vista.fase, 'reparto', 'un doble toque se ha saltado el reparto');
   await dormir(500);
   await pulsar(estrella, 'Volver a barajar');
   await hasta('equipos equilibrados', () => tele.vista.equipos.estrella.length === 10 && tele.vista.equipos.hoguera.length === 10);
@@ -208,7 +226,7 @@ try {
   async function empezarTurno() {
     await fase(tele, 'preparado');
     const m = juega();
-    await boton(m, 'Empezar turno').click();
+    await clic(m, boton(m, 'Empezar turno'));
     await fase(tele, 'turno', 8000);
     await hasta('palabra en el móvil', () => m.vista.pantalla === 'turno-juega');
     return m;
@@ -216,7 +234,7 @@ try {
   async function confirmar() {
     await fase(tele, 'resumen');
     const m = juega();
-    await m.page.locator('.pantalla:has(.boton.principal) .pie button', { hasText: /^Confirmar/ }).click();
+    await clic(m, m.page.locator('.pantalla:has(.boton.principal) .pie button', { hasText: /^Confirmar/ }));
     await hasta('resumen confirmado', () => tele.vista.fase !== 'resumen');
   }
   const acertarHastaElFinDelTurno = async () => {
@@ -260,10 +278,19 @@ try {
   const enPantalla = m.vista.palabra.texto;
   await fase(tele, 'resumen', 40000);
   sinFugas([pasada, enPantalla]);
+  // Quien venía pulsando «Acertada» no confirma el resumen que acaba de salir.
+  const confirmarYa = m.page.locator('.pie .boton.principal');
+  await confirmarYa.waitFor();
+  await toqueEn(m, confirmarYa);
+  await toqueEn(m, m.page.locator('.correccion button').first());
+  assert.ok(await confirmarYa.isDisabled(), '«Confirmar» sale ya activo');
+  await dormir(300);
+  assert.equal(tele.vista.fase, 'resumen', 'un toque tardío ha confirmado el resumen');
+  assert.equal(tele.vista.aciertosTurno.length, 3, 'un toque tardío ha quitado un acierto');
   await foto(tele, '09-resumen');
   await foto(m, '09-resumen-juega');
   await foto(rival(), '09-resumen-rival');
-  await m.page.locator('.correccion button').first().click();
+  await clic(m, m.page.locator('.correccion button').first());
   await hasta('corrección', () => tele.vista.aciertosTurno.length === 2);
   await foto(m, '09-resumen-corregido');
   await confirmar();
