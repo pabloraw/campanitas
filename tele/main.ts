@@ -11,7 +11,8 @@ import type { VistaTele } from '../compartido/vistas.ts';
 import { arte, h } from './dom.ts';
 import { crearEscena } from './escena-tele.ts';
 import { crearHud } from './hud.ts';
-import { montar, type Pantalla, type PantallaCuenta } from './pantallas.ts';
+import * as musica from './musica.ts';
+import { montar, type Pantalla, type PantallaCuenta, type PantallaResumen } from './pantallas.ts';
 import { crearParticulas } from './particulas.ts';
 import * as son from './sonido.ts';
 
@@ -43,14 +44,29 @@ const inicio = h('div', 'inicio',
   h('p', '', 'La carrera de los pastores hasta el belén'),
   botonGrande,
   fallo);
-const botonChico = h('button', 'reactivar', 'Activar sonido y pantalla completa');
+const botonChico = h('button', 'reactivar', 'Activar sonido');
 botonChico.hidden = true;
+// La música se quita con la tecla M o con este botón, que solo asoma al mover el ratón.
+const botonMusica = h('button', 'boton-musica') as HTMLButtonElement;
+const rotularMusica = () => { botonMusica.textContent = musica.musicaApagada() ? 'Poner música' : 'Quitar música'; };
+const cambiarMusica = () => { musica.alternarMusica(); rotularMusica(); };
+rotularMusica();
+botonMusica.addEventListener('click', () => { cambiarMusica(); botonMusica.blur(); });
+let esconderMusica = 0;
+addEventListener('mousemove', () => {
+  botonMusica.classList.add('a-la-vista');
+  clearTimeout(esconderMusica);
+  esconderMusica = window.setTimeout(() => botonMusica.classList.remove('a-la-vista'), 3000);
+});
+addEventListener('keydown', (ev) => {
+  if (ev.key.toLowerCase() === 'm' && !ev.ctrlKey && !ev.metaKey) cambiarMusica();
+});
 
 // Si un móvil se pierde a mitad de partida, su QR vuelve a la tele para escanearlo de nuevo.
 const rescates = EQUIPOS.map((e) => {
   const qr = h('img') as HTMLImageElement;
   qr.alt = `Código del equipo ${NOMBRE_EQUIPO[e]}`;
-  const el = h('div', `rescate panel-pergamino ${e}`, h('b', '', `Móvil ${e === 'estrella' ? 'de la estrella' : 'de la hoguera'}`), qr, h('span', '', 'Escanead para volver'));
+  const el = h('div', `rescate ${e}`, h('b', '', `Móvil ${e === 'estrella' ? 'de la estrella' : 'de la hoguera'}`), qr, h('span', '', 'Escanead para volver'));
   el.hidden = true;
   return { e, el, qr, espera: 0 };
 });
@@ -69,7 +85,7 @@ function revisarRescates(v: VistaTele) {
   }
 }
 
-const juego = h('div', 'juego', escena.raiz, fondoPortada, lienzo, hud.raiz, paneles, ...rescates.map((r) => r.el), vuelos, rotulos, inicio, botonChico, conexion);
+const juego = h('div', 'juego', escena.raiz, fondoPortada, lienzo, hud.raiz, paneles, ...rescates.map((r) => r.el), vuelos, rotulos, inicio, botonMusica, botonChico, conexion);
 const app = document.getElementById('app')!;
 app.replaceChildren(juego);
 
@@ -196,7 +212,7 @@ function marcar() {
 
 function volar(e: Equipo) {
   const desde = escena.cabeza(e);
-  const icono = hud.iconoMarcador(e).getBoundingClientRect();
+  const icono = hud.destino(e).getBoundingClientRect();
   const marco = juego.getBoundingClientRect();
   const k = marco.width / 1920;
   const hasta = { x: (icono.x + icono.width / 2 - marco.x) / k, y: (icono.y + icono.height / 2 - marco.y) / k };
@@ -237,38 +253,53 @@ function rotulo(mensaje: string, clase: string, ms: number) {
     { duration: ms, fill: 'forwards' }).onfinish = () => el.remove();
 }
 
+/** Por qué se ha cortado el turno: se cuenta en el resumen, sin rótulos. */
+let motivo = '';
+
+/** Cuándo suena la música: en el turno, bajita en la portada y el reparto, y «Adeste» al final. */
+const AMBIENTE: Record<VistaTele['fase'], musica.Ambiente> = {
+  bienvenida: 'fondo', apuntando: 'fondo', reparto: 'fondo', explicacion: 'silencio', preparado: 'silencio',
+  cuenta: 'silencio', turno: 'turno', pausa: 'pausa', resumen: 'silencio', final: 'final',
+};
+let agachada = 0;
+
 function atender(ev: Evento) {
   switch (ev.tipo) {
     case 'acierto':
+      musica.agachar(true);
+      clearTimeout(agachada);
+      agachada = window.setTimeout(() => musica.agachar(false), 1200);
       son.campanita();
       volar(ev.equipo);
       escena.celebrar(ev.equipo);
-      rotulo(ev.palabra, 'palabra', 1700);
+      hud.avisar(ev.palabra, 'bien', 2200);
       break;
     case 'pase':
       son.pase();
-      rotulo('Pasa', 'pase', 900);
+      hud.avisar('Pasa', 'paso', 900);
       break;
     case 'deshecho':
       son.retroceso();
-      rotulo('Deshecho', 'pase', 900);
+      hud.avisar('Deshecho', 'atras', 900);
       break;
     case 'correccion':
       son.retroceso();
       break;
     case 'finTiempo':
       son.campanaFin();
-      rotulo('¡Tiempo!', 'tiempo', 2400);
+      hud.finTiempo();
+      motivo = 'Se acabó el tiempo';
       break;
     case 'mazoAgotado':
       son.campanaFin();
-      rotulo('¡No quedan palabras!', 'tiempo largo', 2400);
+      motivo = 'No quedan palabras';
       break;
     case 'metaAlcanzada':
       son.campanaFin();
-      rotulo('¡Al portal!', 'tiempo', 2400);
+      motivo = '¡Han llegado al portal!';
       break;
     case 'inicioTurno':
+      motivo = '';
       son.tic(true);
       rotulo('¡Ya!', 'ya', 900);
       break;
@@ -309,20 +340,23 @@ export function alVista(v: VistaTele, eventos: Evento[], cuando: number) {
   // Al recargar o al empezar otra partida, los pastores aparecen en su sitio sin caminar.
   const saltar = primera || (antes !== null && (antes.fase === 'reparto' || antes.fase === 'apuntando'));
   // Antes de pintar textos: con la HUD oculta no se podrían medir.
-  const enPortada = !!pantalla!.portada;
-  juego.classList.toggle('en-portada', enPortada);
+  const fondo = pantalla!.fondo;
+  juego.classList.toggle('en-lamina', fondo === 'lamina');
   juego.dataset.fase = v.fase;
+  escena.escaparate(fondo === 'belen');
 
   escena.actualizar(v.puntos, v.meta, v.fase === 'final' ? v.ganador : null, saltar);
-  // Si confirman el resumen muy deprisa, el rótulo del final del turno no debe tapar la pantalla siguiente.
-  if (antes?.fase === 'resumen' && v.fase !== 'resumen') rotulos.replaceChildren();
+  if (antes && antes.fase !== v.fase && v.fase !== 'turno') rotulos.replaceChildren();
+  // Antes de los sonidos: la campana del final del tiempo suena sola, con la música cortada en seco.
+  // La cuenta atrás tras una pausa sigue siendo pausa: la melodía continúa donde iba.
+  const sigueEnPausa = v.fase === 'cuenta' && musica.ambienteActual() === 'pausa';
+  if (!sigueEnPausa) musica.ambientar(AMBIENTE[v.fase], eventos.some((e) => e.tipo === 'finTiempo'));
   eventos.forEach(atender);
   marcar();
   hud.actualizar(v);
   pantalla!.actualizar(v);
+  if (v.fase === 'resumen') (pantalla as PantallaResumen).motivo(motivo);
   revisarRescates(v);
-
-  if (enPortada) rotulos.replaceChildren();
 }
 
 export function alConexion(estado: EstadoConexion) {
@@ -330,7 +364,7 @@ export function alConexion(estado: EstadoConexion) {
 }
 
 // Si las letras llegan tarde, se vuelve a medir todo.
-void Promise.all(['700 40px Almendra', '700 40px "Alegreya Sans"', '800 40px "Alegreya Sans"'].map((f) => document.fonts.load(f)))
+void Promise.all(['400 40px "Lilita One"', '700 40px "Baloo 2"', '800 40px "Baloo 2"'].map((f) => document.fonts.load(f)))
   .then(() => {
     if (!vista) return;
     clave = '';
@@ -347,27 +381,26 @@ function bucle(ahora: number) {
   anterior = ahora;
   const t = ahora / 1000;
   const v = vista;
-  const enPortada = !v || !!pantalla?.portada;
-  if (!enPortada) escena.frame(t, dt);
+  const enLamina = !v || pantalla?.fondo === 'lamina';
+  if (!enLamina) escena.frame(t, dt, v && v.fase !== 'final' ? v.turno?.equipo ?? null : null);
   particulas.frame(t, dt, {
-    escena: !enPortada,
-    meta: v?.meta ?? 0,
-    avance: { estrella: escena.actores.estrella.pastor.p, hoguera: escena.actores.hoguera.pastor.p },
-    activo: v && v.fase !== 'final' ? v.turno?.equipo ?? null : null,
+    escena: !enLamina,
+    escaparate: pantalla?.fondo === 'belen',
     hayEstrellaGrande: v?.fase === 'final',
     final: v?.fase === 'final',
     mundo: escena.mundo,
   });
   if (!v) return;
   const ms = restanteAhora(v.reloj, recibidaEn);
-  hud.tiempo(v.reloj ? ms : v.config.segundos * 1000, !!v.reloj?.corriendo);
+  // En el resumen el reloj se queda como acabó el turno.
+  if (v.fase !== 'resumen') hud.tiempo(v.reloj ? ms : v.config.segundos * 1000, !!v.reloj?.corriendo);
   if (v.fase === 'cuenta' && v.cuentaMs !== null) {
     const n = Math.max(1, Math.ceil((v.cuentaMs - (performance.now() - recibidaEn)) / 1000));
     (pantalla as PantallaCuenta).numero(n);
     if (n !== ultimoTic) { ultimoTic = n; son.tic(); }
   } else if (v.fase === 'turno') {
     const s = Math.ceil(ms / 1000);
-    if (s <= 5 && s > 0 && s !== ultimoTic) { ultimoTic = s; son.aviso(); }
+    if (s <= 5 && s > 0 && s !== ultimoTic) { ultimoTic = s; musica.agachar(true); son.aviso(); }
   } else ultimoTic = 0;
 }
 requestAnimationFrame(bucle);

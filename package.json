@@ -18,8 +18,8 @@
     "test": "node --test \"compartido/**/*.test.ts\" \"servidor/**/*.test.ts\""
   },
   "dependencies": {
-    "@fontsource/alegreya-sans": "5.3.1",
-    "@fontsource/almendra": "5.3.1",
+    "@fontsource/baloo-2": "5.3.1",
+    "@fontsource/lilita-one": "5.3.1",
     "preact": "11.3.0",
     "qrcode": "1.5.4",
     "typescript": "7.1.2",

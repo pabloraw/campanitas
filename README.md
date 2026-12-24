@@ -39,6 +39,8 @@ y dejadlos con batería. Activad «no molestar» para que no salten avisos.
 - **Un móvil se queda sin batería o cierra la página.** La tele vuelve a enseñar su QR: escaneadlo con
   cualquier móvil y la partida sigue. Si es el que jugaba, el turno queda en pausa; pulsad «Reanudar».
 - **La tele no suena.** Pulsad el botón pequeño de abajo a la derecha.
+- **La música molesta.** Tecla **M** en el portátil (o moved el ratón y pulsad «Quitar música»). Se recuerda al
+  recargar y no afecta a la campana ni al resto de sonidos.
 
 ## Continuar o empezar de cero
 
@@ -48,6 +50,9 @@ La partida se guarda sola. Se puede recargar cualquier pantalla o cerrar el jueg
 - `npm run nueva` empieza de cero (la partida anterior queda apartada en `estado/`).
 - En el móvil que apuntó los nombres, «Menú» permite volver a la lista de nombres y borrar los puntos.
 - Al acabar, «Otra partida» repite con las mismas personas.
+
+Suenan villancicos solo por la tele: durante cada turno (bajitos), en la portada y el reparto, y «Adeste fideles»
+al final. Entre turnos y en el resumen, silencio.
 
 ## Las reglas
 

@@ -16,6 +16,10 @@ export function activarSonido(): void {
 
 export const sonidoActivo = (): boolean => ctx?.state === 'running';
 
+/** Para la música de fondo: comparte contexto, volumen general y compresor. */
+export const contextoSonido = (): { ctx: AudioContext; salida: GainNode } | null =>
+  ctx && ctx.state === 'running' ? { ctx, salida } : null;
+
 /** Tono con ataque corto y caída exponencial. */
 function tono(frec: number, vol: number, dura: number, cuando = 0, tipo: OscillatorType = 'sine', frecFinal?: number) {
   if (!ctx || ctx.state !== 'running') return;

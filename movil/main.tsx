@@ -123,7 +123,10 @@ function App() {
   const conMenu = conCabecera && v.esAnfitrion && !['bienvenida', 'apuntar'].includes(v.pantalla);
 
   return (
-    <div class="movil" data-equipo={equipo} style={{ backgroundImage: `url(${urlAsset(`fondo-movil-${equipo}`)})` }}>
+    <div class="movil" data-equipo={equipo} style={{
+      // Arriba se oscurece: el brillo de la estrella del fondo ensuciaba los títulos.
+      backgroundImage: `linear-gradient(180deg, rgb(7 14 44 / 0.96), rgb(7 14 44 / 0.9) 13%, rgb(7 14 44 / 0) 27%), url(${urlAsset(`fondo-movil-${equipo}`)})`,
+    }}>
       {conCabecera && (
         <header class="cabecera">
           <Arte n={`emblema-${equipo}`} />

@@ -234,12 +234,20 @@ try {
   await fase(tele, 'preparado');
   await foto(tele, '06-preparado');
   await foto(juega(), '06-preparado');
+  await foto(rival(), '06-preparado-rival');
   let m = await empezarTurno();
   await foto(m, '07-turno-juega');
   const pasada = m.vista.palabra.texto;
   sinFugas([pasada]);
   await jugada('.pasar');
   await jugada('.acertar');
+  if (CAPTURAS) {
+    // Sin esperar: los avisos duran poco.
+    await rival().page.locator('.destello.bien').waitFor({ timeout: 2000 });
+    await dormir(400);
+    await rival().page.screenshot({ path: join(CAPTURAS, `08-acierto-rival-${rival().nombre}.png`) });
+    await tele.page.screenshot({ path: join(CAPTURAS, '08-acierto-tele.png') });
+  }
   await jugada('.acertar');
   await jugada('.deshacer');
   await hasta('un acierto tras deshacer', () => tele.vista.aciertosTurno.length === 1);
@@ -254,8 +262,10 @@ try {
   sinFugas([pasada, enPantalla]);
   await foto(tele, '09-resumen');
   await foto(m, '09-resumen-juega');
+  await foto(rival(), '09-resumen-rival');
   await m.page.locator('.correccion button').first().click();
   await hasta('corrección', () => tele.vista.aciertosTurno.length === 2);
+  await foto(m, '09-resumen-corregido');
   await confirmar();
 
   paso('Recarga de las tres pantallas a mitad de turno');

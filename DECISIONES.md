@@ -39,7 +39,7 @@ Ante cada duda se ha elegido lo más sencillo y fiable. Lo escrito aquí es vinc
 - Vite y TypeScript, sin framework en la tele. Móviles con Preact. Servidor Node con `ws`.
 - Escena de la tele: capas DOM con transformaciones, y un único canvas para partículas (nieve, brasas, humo, destellos). Las partículas son efectos por código; todas las ilustraciones son de Codex.
 - Los dos caminos salen de los lados y convergen en el portal, en el centro: cada equipo tiene su lado y el empate se ve natural.
-- Tipografías libres incluidas en el proyecto: Almendra (títulos) y Alegreya Sans (texto y números).
+- Tipografías libres incluidas en el proyecto: Lilita One (nombres, números, títulos y botones) y Baloo 2 (texto pequeño).
 
 ## Arte
 - El sandbox de Codex no puede escribir en esta carpeta desde este equipo. `herramientas/arte/generar.sh` copia cada resultado desde `~/.codex/generated_images/`.
@@ -95,10 +95,17 @@ Idea común: menos marcos y una sola cosa principal por pantalla.
 ### Villancicos de fondo (petición posterior)
 - Suenan **solo por la tele**, generados por código como el resto de sonidos (Web Audio, timbre de caja de música o campanillas con acompañamiento suave). Sin archivos de audio de terceros.
 - Solo melodías tradicionales de dominio público: «Noche de paz», «Adeste fideles», «Campana sobre campana» y «Los peces en el río». Nada de «El tamborilero» (tiene derechos) ni de villancicos con Papá Noel. Contrastar las notas y el ritmo con una partitura, no escribirlas de memoria; si una no se puede contrastar, se deja fuera.
-- **Cuándo**: en portada, reparto, entre turnos y resumen, a volumen bajo, encadenando melodías sin repetir siempre la misma. **Durante el turno, silencio** (fundido corto), para oír las pistas y que destaque la campana final. En pausa, silencio. En el final, «Adeste fideles» algo más presente, sin pisar los demás sonidos.
+- **Cuándo** (decidido por el usuario): **durante el turno**, como acompañamiento, a volumen bajo para que se oigan las pistas. Al acabar el tiempo se corta en seco y suena la campana sola; si el turno acaba por otra causa, fundido corto. **Entre turnos y en el resumen, silencio.** También bajita en portada y reparto. En pausa se detiene y al reanudar sigue donde iba. Cada turno continúa la melodía o pasa a la siguiente, para no oír siempre el mismo comienzo. Los sonidos de acierto y los últimos segundos deben oírse por encima. En el final, «Adeste fideles» algo más presente, sin pisar los demás sonidos.
 - La tecla M de la tele la quita y la pone, y se recuerda al recargar; también un botón pequeño con el ratón. No afecta a la campana ni a los demás sonidos.
 - Arranca con el botón «Empezar» (el navegador exige un gesto). Tras recargar, sigue la misma regla que el resto del sonido. No debe acumular nodos ni afectar a la fluidez en una partida larga.
 - Quien lo implemente no puede oírlo: comprobar notas y duraciones por análisis del audio renderizado y decir claramente que falta escucharlo.
+
+### Cómo quedó (integración del arte)
+- **Portada**: la escena viva con el portal encendido y ampliado, sin pastores ni hoguera; `portada-tele` queda para «Empezar», nombres y equipos. La red solo se menciona sin wifi, al pulsar I o si a los 30 s falta un móvil.
+- **Camino**: losas de luz en un canvas propio debajo de los pastores (`tele/camino.ts`); la oveja va siempre detrás de su pastor. `escena.json`: pastores y ovejas más grandes, hoguera más arriba y a la derecha, estrella un poco más baja, ángel más grande.
+- **Fin de tiempo**: el reloj queda en 0 con un destello; el motivo del corte sale dentro del resumen.
+- **Móviles**: se dice «palabras», no «cartas».
+- **Villancicos**: partituras contrastadas y fuentes en `tele/villancicos.ts`; el acompañamiento de tres de ellas es un arreglo propio. Cada turno empieza la melodía siguiente; tras una pausa sigue donde iba. **Falta escucharlos.**
 
 ## Tamaño de la baraja configurable (petición posterior; sustituye a «40 o 60»)
 Lo implementa el paso «baraja configurable», después de la integración 1.

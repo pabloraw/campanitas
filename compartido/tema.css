@@ -1,10 +1,9 @@
 /* Tokens comunes. Importar desde tele/ y movil/. */
-@import '@fontsource/almendra/400.css';
-@import '@fontsource/almendra/700.css';
-@import '@fontsource/alegreya-sans/400.css';
-@import '@fontsource/alegreya-sans/500.css';
-@import '@fontsource/alegreya-sans/700.css';
-@import '@fontsource/alegreya-sans/800.css';
+@import '@fontsource/lilita-one/400.css';
+@import '@fontsource/baloo-2/500.css';
+@import '@fontsource/baloo-2/600.css';
+@import '@fontsource/baloo-2/700.css';
+@import '@fontsource/baloo-2/800.css';
 
 :root {
   --noche-900: #0a1438;
@@ -25,8 +24,14 @@
   --hoguera-claro: #ffd9b0;
   --hoguera-oscuro: #7a1a10;
 
-  --fuente-titulo: 'Almendra', Georgia, serif;
-  --fuente-texto: 'Alegreya Sans', system-ui, sans-serif;
+  /* Lilita One: nombres, números, títulos y botones (solo peso 400). Baloo 2: texto pequeño. */
+  --fuente-titulo: 'Lilita One', 'Baloo 2', system-ui, sans-serif;
+  --fuente-texto: 'Baloo 2', system-ui, sans-serif;
+  font-synthesis: none;
+
+  /* Cada equipo, siempre en su color sobre fondo oscuro. */
+  --estrella-vivo: #9fd2ff;
+  --hoguera-vivo: #ffa95c;
 
   /* Móvil. La tele trabaja en píxeles de un lienzo 1920x1080 (mínimo 32px). */
   --letra-s: 1.125rem;

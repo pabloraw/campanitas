@@ -1,8 +1,5 @@
-// Un único canvas para nieve, brasas, humo, estrellas, destellos y las huellas de luz del camino.
-import { ESCENA, posicionPastor } from '../compartido/escena.ts';
-import { EQUIPOS, type Equipo } from '../compartido/constantes.ts';
-
-export const COLOR: Record<Equipo, string> = { estrella: '150,205,255', hoguera: '255,160,80' };
+// Un único canvas para nieve, brasas, humo, estrellas y destellos.
+import { ESCENA } from '../compartido/escena.ts';
 
 /** Sprite de luz redonda, dibujado una vez. */
 function luz(color: string, nucleo = 0.15): HTMLCanvasElement {
@@ -24,10 +21,8 @@ interface Chispa { x: number; y: number; vx: number; vy: number; vida: number; t
 
 export interface EstadoParticulas {
   escena: boolean;
-  meta: number;
-  /** Puntos que ya ha recorrido cada pastor (con decimales mientras camina). */
-  avance: Record<Equipo, number>;
-  activo: Equipo | null;
+  /** Portada: el Belén solo, sin hoguera. */
+  escaparate: boolean;
   hayEstrellaGrande: boolean;
   final: boolean;
   /** Transformación de la capa del terreno. */
@@ -43,10 +38,6 @@ export function crearParticulas(canvas: HTMLCanvasElement) {
   const calido = luz('255,190,90', 0.05);
   const oro = luz('255,225,140', 0.2);
   const humo = luz('170,170,200', 0.4);
-  const equipo: Record<Equipo, HTMLCanvasElement> = { estrella: luz(COLOR.estrella, 0.3), hoguera: luz(COLOR.hoguera, 0.3) };
-
-  const marca: Record<Equipo, HTMLCanvasElement> = { estrella: luz('20,95,230', 0.55), hoguera: luz('200,30,15', 0.55) };
-  const sombra = luz('90,50,10', 0.5);
 
   const nieve = Array.from({ length: 150 }, () => ({
     x: azar(0, 1920), y: azar(0, 1080), r: azar(2, 5.5), v: azar(14, 38), f: azar(0, 7), a: azar(0.25, 0.75),
@@ -70,35 +61,6 @@ export function crearParticulas(canvas: HTMLCanvasElement) {
     }
   }
 
-  function huellas(e: EstadoParticulas, t: number) {
-    if (e.meta <= 0) return;
-    const pasos = 20;
-    for (const eq of EQUIPOS) {
-      const pastor = posicionPastor(eq, e.avance[eq], e.meta);
-      for (let i = 1; i < pasos; i++) {
-        const p = posicionPastor(eq, (i / pasos) * e.meta * 0.999, e.meta);
-        // Sin pisar al pastor ni a su oveja, que va detrás.
-        const delante = (p.x - pastor.x) * (eq === 'estrella' ? 1 : -1);
-        if (delante < 80 * pastor.escala && delante > -170 * pastor.escala) continue;
-        const hecho = (i / pasos) * e.meta <= e.avance[eq];
-        const [x, y] = e.mundo(p.x, p.y + 6);
-        // Sobre el camino claro hace falta color pleno, no suma de luz.
-        g.globalCompositeOperation = 'source-over';
-        if (hecho) {
-          punto(marca[eq], x, y, 20 * p.escala, 0.9 + 0.1 * Math.sin(t * 3 - i * 0.6));
-          punto(blanco, x, y, 6 * p.escala, 1);
-        } else punto(sombra, x, y, 9 * p.escala, 0.55);
-        g.globalCompositeOperation = 'lighter';
-      }
-      if (e.activo === eq) {
-        const [x, y] = e.mundo(pastor.x, pastor.y);
-        const r = 135 * pastor.escala * (1 + 0.06 * Math.sin(t * 3));
-        g.globalAlpha = 0.85;
-        g.drawImage(equipo[eq], x - r, y - r * 0.24, r * 2, r * 0.48);
-      }
-    }
-  }
-
   return {
     destello,
     frame(t: number, dt: number, e: EstadoParticulas) {
@@ -116,20 +78,21 @@ export function crearParticulas(canvas: HTMLCanvasElement) {
         // Halo de la estrella de Belén
         const E = ESCENA.estrella;
         punto(oro, E.x, E.y, (e.hayEstrellaGrande ? 300 : 170) * (1 + 0.05 * Math.sin(t * 1.7)), e.hayEstrellaGrande ? 0.45 : 0.25);
-        // Hoguera que respira
-        const [hx, hy] = e.mundo(ESCENA.hoguera.x, ESCENA.hoguera.y - 50);
-        const respira = 0.22 + 0.06 * Math.sin(t * 2.3) + 0.04 * Math.sin(t * 7.1);
-        punto(calido, hx, hy, 240, respira);
-        if ((tBrasa -= dt) <= 0) {
-          tBrasa = azar(0.05, 0.16);
-          const total = azar(1.2, 2.8);
-          chispas.push({ x: hx + azar(-30, 30), y: hy + azar(-10, 25), vx: azar(-22, 22), vy: azar(-110, -50), vida: total, total, r: azar(2.5, 6), sprite: brasa, g: -8 });
+        if (!e.escaparate) {
+          // Hoguera que respira
+          const [hx, hy] = e.mundo(ESCENA.hoguera.x, ESCENA.hoguera.y - 50);
+          const respira = 0.22 + 0.06 * Math.sin(t * 2.3) + 0.04 * Math.sin(t * 7.1);
+          punto(calido, hx, hy, 240, respira);
+          if ((tBrasa -= dt) <= 0) {
+            tBrasa = azar(0.05, 0.16);
+            const total = azar(1.2, 2.8);
+            chispas.push({ x: hx + azar(-30, 30), y: hy + azar(-10, 25), vx: azar(-22, 22), vy: azar(-110, -50), vida: total, total, r: azar(2.5, 6), sprite: brasa, g: -8 });
+          }
+          if ((tHumo -= dt) <= 0) {
+            tHumo = 0.45;
+            chispas.push({ x: hx + azar(-12, 12), y: hy - 70, vx: azar(-4, 20), vy: azar(-48, -32), vida: 4.5, total: 4.5, r: 16, sprite: humo, g: 0 });
+          }
         }
-        if ((tHumo -= dt) <= 0) {
-          tHumo = 0.45;
-          chispas.push({ x: hx + azar(-12, 12), y: hy - 70, vx: azar(-4, 20), vy: azar(-48, -32), vida: 4.5, total: 4.5, r: 16, sprite: humo, g: 0 });
-        }
-        huellas(e, t);
         if (e.final) {
           const [px, py] = e.mundo(ESCENA.portal.x, ESCENA.portal.y - 180);
           punto(calido, px, py, 460 * (1 + 0.03 * Math.sin(t * 1.3)), 0.3);

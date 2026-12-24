@@ -86,6 +86,9 @@ export function Apuntar({ v, enviar, aviso }: Props<'apuntar'> & { aviso: { text
       </form>
       <div class="cuerpo">
         {n > 0 && (
+          <p class="pista">Tocad un nombre para corregirlo</p>
+        )}
+        {n > 0 && (
           <ul class="lista panel-pergamino">
             {[...v.jugadores].reverse().map((j) => (
               <li key={j.id}>
@@ -113,9 +116,8 @@ export function Apuntar({ v, enviar, aviso }: Props<'apuntar'> & { aviso: { text
                   <>
                     <button type="button" class="quien" onClick={() => { setEditando({ id: j.id, nombre: j.nombre }); setBorrando(null); }}>
                       <span>{j.nombre}</span>
-                      <small>Corregir</small>
                     </button>
-                    <button type="button" class="mini" aria-label={`Borrar a ${j.nombre}`} onClick={() => { setBorrando(j.id); setEditando(null); }}>
+                    <button type="button" class="mini borrar" aria-label={`Borrar a ${j.nombre}`} onClick={() => { setBorrando(j.id); setEditando(null); }}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                     </button>
                   </>

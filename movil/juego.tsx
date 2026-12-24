@@ -7,7 +7,7 @@ import type { PalabraRevelada } from '../compartido/vistas.ts';
 import { vibrar } from './dispositivo.ts';
 import { Ajustada, Arte, Boton, Marcador, Pantalla, Reloj, useSegundos, type Props } from './piezas.tsx';
 
-const quedan = (n: number) => (n === 1 ? 'queda 1 carta' : `quedan ${n} cartas`);
+const quedan = (n: number) => (n === 1 ? 'queda 1 palabra' : `quedan ${n} palabras`);
 
 export function Explicacion({ v, enviar }: Props<'explicacion'>) {
   const { titulo, regla } = REGLAS[v.ronda];
@@ -38,8 +38,8 @@ export function Preparado({ v, enviar }: Props<'preparado'>) {
       pie={
         v.juega ? (
           <>
-            <Boton clase="madera" onPulsar={() => enviar({ tipo: 'turno.saltarPersona' })}>No está, siguiente persona</Boton>
             <Boton clase="principal gigante" onPulsar={() => enviar({ tipo: 'turno.empezar' })}>Empezar turno</Boton>
+            <Boton clase="texto" onPulsar={() => enviar({ tipo: 'turno.saltarPersona' })}>No está, siguiente persona</Boton>
           </>
         ) : (
           <p class="espera">Vigilad que no hagan trampas.</p>
@@ -52,8 +52,6 @@ export function Preparado({ v, enviar }: Props<'preparado'>) {
         <p>{v.juega ? `Coge este móvil y da las pistas a tu equipo.` : 'Da las pistas a su equipo.'}</p>
       </div>
       <p class="datos">Ronda {v.ronda}: {REGLAS[v.ronda].titulo.toLocaleLowerCase('es')}, {quedan(v.restantes)}</p>
-      <Marcador v={v} />
-      <p class="nota">Al portal se llega con {v.meta} campanitas.</p>
     </Pantalla>
   );
 }
@@ -93,10 +91,10 @@ export function TurnoJuega({ v, recibidaEn, enviar }: Props<'turno-juega'>) {
           <Arte n="campanita" />
           <span key={aciertos}>{aciertos}</span>
         </div>
-        <button type="button" class="boton madera pausar" onClick={() => enviar({ tipo: 'turno.pausar' })}>Pausa</button>
+        <button type="button" class="pausar" onClick={() => enviar({ tipo: 'turno.pausar' })}>Pausa</button>
       </div>
       <p class="turno-datos">{REGLAS[v.ronda].titulo}, {quedan(v.restantes)}</p>
-      <div class="carta panel-pergamino">
+      <div class="carta">
         <p class="categoria">{v.palabra.categoria}</p>
         <Ajustada texto={v.palabra.texto} />
       </div>
@@ -123,23 +121,24 @@ export function TurnoJuega({ v, recibidaEn, enviar }: Props<'turno-juega'>) {
   );
 }
 
-function ListaPalabras({ palabras, clase = '' }: { palabras: PalabraRevelada[]; clase?: string }) {
+function ListaPalabras({ palabras, clase = '', ultima }: { palabras: PalabraRevelada[]; clase?: string; ultima?: number }) {
   return (
     <ul class={`palabras ${clase}`}>
-      {palabras.map((p) => <li key={p.id}>{p.texto}</li>)}
+      {palabras.map((p) => <li key={p.id} class={p.id === ultima ? 'ultima' : undefined}>{p.texto}</li>)}
     </ul>
   );
 }
 
 export function TurnoRival({ v, recibidaEn, enviar, eventos }: Props<'turno-rival'> & { eventos: Evento[] }) {
   const [destello, setDestello] = useState<{ id: number; clase: string; titulo: string; detalle: string } | null>(null);
+  // La última palabra acertada solo se ve en la lista, resaltada.
   useEffect(() => {
     const e = eventos.findLast((x) => x.tipo === 'acierto' || x.tipo === 'pase' || x.tipo === 'deshecho');
     if (!e) return;
-    if (e.tipo === 'acierto') setDestello({ id: e.id, clase: 'bien', titulo: '¡Acertada!', detalle: e.palabra });
-    else if (e.tipo === 'pase') setDestello({ id: e.id, clase: 'paso', titulo: 'Pasa', detalle: 'Esa carta vuelve luego' });
+    if (e.tipo === 'acierto') setDestello({ id: e.id, clase: 'bien', titulo: '¡Acertada!', detalle: '' });
+    else if (e.tipo === 'pase') setDestello({ id: e.id, clase: 'paso', titulo: 'Pasa', detalle: 'Esa palabra vuelve luego' });
     else if (e.tipo === 'deshecho')
-      setDestello({ id: e.id, clase: 'atras', titulo: 'Deshecho', detalle: e.deshace === 'acierto' ? 'El último acierto no cuenta' : 'Recupera la carta pasada' });
+      setDestello({ id: e.id, clase: 'atras', titulo: 'Deshecho', detalle: e.deshace === 'acierto' ? 'El último acierto no cuenta' : 'Recupera la palabra pasada' });
     vibrar(e.tipo === 'acierto' ? 60 : 20);
   }, [eventos]);
   useEffect(() => {
@@ -154,7 +153,7 @@ export function TurnoRival({ v, recibidaEn, enviar, eventos }: Props<'turno-riva
   return (
     <Pantalla
       clase="rival"
-      pie={v.esAnfitrion && <Boton clase="madera" onPulsar={() => enviar({ tipo: 'turno.pausar' })}>Pausa</Boton>}
+      pie={v.esAnfitrion && <Boton clase="texto" onPulsar={() => enviar({ tipo: 'turno.pausar' })}>Pausar el turno</Boton>}
     >
       <p class="sobre">Juega {v.turno?.persona}, vigilad</p>
       <Reloj v={v} recibidaEn={recibidaEn} clase="enorme" />
@@ -162,7 +161,7 @@ export function TurnoRival({ v, recibidaEn, enviar, eventos }: Props<'turno-riva
         {destello ? (
           <div class={`destello ${destello.clase}`} key={destello.id}>
             <strong>{destello.titulo}</strong>
-            <span>{destello.detalle}</span>
+            {destello.detalle && <span>{destello.detalle}</span>}
           </div>
         ) : (
           <p class="regla-corta">{REGLAS[v.ronda].regla}</p>
@@ -174,7 +173,7 @@ export function TurnoRival({ v, recibidaEn, enviar, eventos }: Props<'turno-riva
           {delTurno.size === 1 ? '1 acierto' : `${delTurno.size} aciertos`}
           <small>{pases === 1 ? '1 pase' : `${pases} pases`}</small>
         </h2>
-        <ListaPalabras palabras={[...v.aciertosTurno].reverse()} />
+        <ListaPalabras palabras={[...v.aciertosTurno].reverse()} ultima={v.aciertosTurno.at(-1)?.id} />
         {antes.length > 0 && (
           <>
             <h3>Antes en esta ronda</h3>
@@ -205,7 +204,7 @@ export function Pausa({ v, enviar }: Props<'pausa'>) {
 
 const MOTIVO: Record<MotivoResumen, string> = {
   tiempo: 'Se acabó el tiempo',
-  mazo: 'Se acabaron las cartas',
+  mazo: 'No quedan palabras',
   meta: '¡Habéis llegado al portal!',
 };
 
@@ -214,7 +213,7 @@ export function ResumenJuega({ v, enviar }: Props<'resumen-juega'>) {
   return (
     <Pantalla pie={<Boton onPulsar={() => enviar({ tipo: 'resumen.confirmar' })}>{cuentan === 1 ? 'Confirmar 1 acierto' : `Confirmar ${cuentan} aciertos`}</Boton>}>
       <h1>{MOTIVO[v.motivo]}</h1>
-      <p>{v.aciertos.length ? 'Si alguna no vale, tocadla para quitarla.' : 'Esta vez no ha habido aciertos.'}</p>
+      <p>{v.aciertos.length ? 'Si alguna no vale, quitadla.' : 'Esta vez no ha habido aciertos.'}</p>
       {v.aciertos.length > 0 && (
         <ul class="correccion">
           {v.aciertos.map(({ palabra, anulado }) => (
@@ -222,7 +221,7 @@ export function ResumenJuega({ v, enviar }: Props<'resumen-juega'>) {
               <button type="button" aria-pressed={!anulado} onClick={() => enviar({ tipo: 'resumen.alternar', palabraId: palabra.id })}>
                 <span class="marca">{!anulado && <Arte n="icono-acertar" />}</span>
                 <span class="texto">{palabra.texto}</span>
-                <small>{anulado ? 'No cuenta' : 'Vale'}</small>
+                <span class="accion">{anulado ? 'Devolver' : 'Quitar'}</span>
               </button>
             </li>
           ))}

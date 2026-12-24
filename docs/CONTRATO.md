@@ -115,7 +115,7 @@ Ver `Evento` en `tipos.ts`. Sugerencia para la tele: `acierto` campanita que vue
 - Orden: cielo, estrella, montañas, Belén lejos, terreno, portal, figuras del portal (en el orden del JSON), hoguera, ovejas y pastores, frente, partículas, HUD. La estrella debe verse sobre las montañas: el arte no las sube por encima de y=380 en el centro.
 - Parallax: cada capa se escala 1,04 y se desplaza hasta `parallaxMaximo × parallax` px. Caminos, portal y figuras se mueven con el factor del terreno.
 - `zonas` son las reservadas para marcadores y tiempo; el arte importante no entra ahí.
-- `compartido/tema.css`: colores, tipografías (Almendra títulos, Alegreya Sans texto y números), sombras y las clases `.panel-pergamino`, `.panel-madera`, `.placa-marcador`.
+- `compartido/tema.css`: colores, tipografías (Lilita One para nombres, números, títulos y botones, solo peso 400; Baloo 2 para el texto pequeño), sombras y las clases `.panel-pergamino`, `.panel-madera`, `.placa-marcador`.
 
 ## Assets (lista definitiva)
 
@@ -215,4 +215,5 @@ Solo con `MODO=online`. Sin él todo lo anterior queda igual: una partida, sin c
 
 - tele: `VistaTele` añade `jugadores` (la tele necesita los nombres durante el registro; `equipos` va vacío hasta el reparto). El servidor no cambia: usa `vistaTele`.
 - salas: mensajes nuevos (ver «Modo en línea»); `Dependencias` de `partida.ts` admite `sellar`; `Cliente` añade `crearSala` y `reintentar`, y `OpcionesCliente`, `alSala`. `PROTOCOLO` sigue en 1: todo es añadido.
+- arte definitivo: cambian las tipografías, `escena.json` (escalas, hoguera, estrella, ángel y separación de la oveja) y el orden de dibujo (terreno, losas del camino, portal y figuras, hoguera, ovejas, pastores, ángel). Nuevos `tele/camino.ts`, `tele/musica.ts`, `tele/villancicos.ts` y `assets/PROMPTS.md`. Sin cambios de mensajes ni de vistas.
 - baraja configurable: `config.cartas` pasa a número y se añade `config.cartasManual`; desaparece `OPCIONES_CARTAS`; `VistaBase` añade `ajuste`; `EntornoVista` pide `maxCartas`.

@@ -2,6 +2,7 @@
 import { ASSETS, type NombreAsset } from '../compartido/assets.ts';
 import { ESCENA, posicionPastor } from '../compartido/escena.ts';
 import { EQUIPOS, type Equipo } from '../compartido/constantes.ts';
+import { crearCamino } from './camino.ts';
 import { arte, h } from './dom.ts';
 
 const POSES = {
@@ -40,6 +41,8 @@ class Actor {
   objetivo = 0;
   private festejo = 0;
   private quieto = 0;
+  /** Dónde está dibujado; null para colocarse de golpe. */
+  private en: { x: number; y: number } | null = null;
 
   tipo: 'pastor' | 'oveja';
   equipo: Equipo;
@@ -67,8 +70,10 @@ class Actor {
     this.festejo = segundos;
   }
 
-  get llegado() {
-    return Math.abs(this.objetivo - this.p) < 0.001;
+  /** Aparece ya en su sitio, sin caminar (al recargar o empezar otra partida). */
+  saltar() {
+    this.p = this.objetivo;
+    this.en = null;
   }
 
   frame(t: number, dt: number, meta: number, final: 'gana' | 'pierde' | null) {
@@ -88,8 +93,14 @@ class Actor {
       y += ESCENA.oveja.dy;
     }
     const escala = pos.escala * ESCENA[this.tipo].escalaBase;
+    // Del final del camino al lado del Niño hay un trecho: se recorre, no se salta.
+    const k = this.en ? 1 - Math.exp(-dt * 7) : 1;
+    x = this.en ? this.en.x + (x - this.en.x) * k : x;
+    y = this.en ? this.en.y + (y - this.en.y) * k : y;
+    this.en = { x, y };
     colocar(this.el, x, y, escala);
-    this.el.style.zIndex = String(Math.round(1000 + y));
+    // La oveja va siempre por detrás: al pastor no lo tapa nada.
+    this.el.style.zIndex = String(Math.round(1000 + y) - (this.tipo === 'oveja' ? 60 : 0));
 
     const desfase = (this.equipo === 'estrella' ? 0 : 1.7) + (this.tipo === 'oveja' ? 0.9 : 0);
     let salto = 0, inclina = 0, estira = 1;
@@ -141,17 +152,20 @@ export function crearEscena() {
   const encendido = puesto('portal-encendido', ESCENA.portal, 'portal-luz');
   const estrella = puesto('estrella', ESCENA.estrella, 'estrella-belen');
   const angel = puesto('angel', ESCENA.angel, 'angel');
-  const portal: Node[] = [puesto('portal-apagado', ESCENA.portal), encendido];
-  for (const [nombre, en] of Object.entries(ESCENA.figuras)) portal.push(puesto(nombre as NombreAsset, en, `figura-${nombre}`));
-  portal.push(puesto('hoguera', ESCENA.hoguera, 'fuego'), ...EQUIPOS.flatMap((e) => [actores[e].oveja.el, actores[e].pastor.el]));
-  portal.push(angel);
+  const belen = h('div', 'belen', puesto('portal-apagado', ESCENA.portal), encendido);
+  for (const [nombre, en] of Object.entries(ESCENA.figuras)) belen.append(puesto(nombre as NombreAsset, en, `figura-${nombre}`));
+  const camino = crearCamino();
+  const terreno: Node[] = [
+    camino.el, belen, puesto('hoguera', ESCENA.hoguera, 'fuego'),
+    ...EQUIPOS.flatMap((e) => [actores[e].oveja.el, actores[e].pastor.el]), angel,
+  ];
 
   let factorTerreno = 0.6;
   for (const c of ESCENA.capas) {
     const img = arte(c.asset as NombreAsset, 'fondo');
     if (c.asset === 'fondo-terreno') {
       factorTerreno = c.parallax;
-      capa(c.parallax, img, ...portal);
+      capa(c.parallax, img, ...terreno);
     } else capa(c.parallax, img);
     if (c.asset === 'fondo-cielo') capa(0.1, estrella);
   }
@@ -160,6 +174,7 @@ export function crearEscena() {
   let desvio: [number, number] = [0, 0];
   let final: string | null = null;
   let luz = -1;
+  let escaparate = false;
 
   return {
     raiz,
@@ -178,13 +193,18 @@ export function crearEscena() {
         mayor = Math.max(mayor, puntos[e]);
         for (const a of [actores[e].pastor, actores[e].oveja]) {
           a.objetivo = objetivo;
-          if (saltar) a.p = objetivo;
+          if (saltar) a.saltar();
         }
       }
       // El portal se va encendiendo según se acercan.
-      const nuevaLuz = ganador ? 1 : meta > 0 ? Math.min(0.75, (mayor / meta) * 0.75) : 0;
+      const nuevaLuz = ganador || escaparate ? 1 : meta > 0 ? Math.min(0.75, (mayor / meta) * 0.75) : 0;
       if (nuevaLuz !== luz) encendido.style.opacity = String((luz = nuevaLuz));
       raiz.classList.toggle('es-final', !!ganador);
+    },
+    /** Portada: el Belén grande e iluminado, sin pastores ni caminos. */
+    escaparate(si: boolean) {
+      escaparate = si;
+      raiz.classList.toggle('escaparate', si);
     },
     celebrar(e: Equipo) {
       actores[e].oveja.celebrar(1.2);
@@ -195,7 +215,7 @@ export function crearEscena() {
       const [x, y] = this.mundo(p.x, p.y - 270 * p.escala);
       return { x, y };
     },
-    frame(t: number, dt: number) {
+    frame(t: number, dt: number, activo: Equipo | null) {
       desvio = [Math.sin((t * Math.PI * 2) / 34) * ESCENA.parallaxMaximo, Math.sin((t * Math.PI * 2) / 23) * ESCENA.parallaxMaximo * 0.25];
       for (const c of capas) c.el.style.transform = `translate3d(${desvio[0] * c.factor}px, ${desvio[1] * c.factor}px, 0) scale(1.04)`;
       for (const e of EQUIPOS) {
@@ -203,6 +223,7 @@ export function crearEscena() {
         actores[e].pastor.frame(t, dt, meta, f);
         actores[e].oveja.frame(t, dt, meta, f);
       }
+      camino.pintar(meta, { estrella: actores.estrella.pastor.p, hoguera: actores.hoguera.pastor.p }, activo);
     },
   };
 }

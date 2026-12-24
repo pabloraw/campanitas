@@ -60,17 +60,17 @@
   },
   "estrella": {
     "x": 960,
-    "y": 300,
-    "escala": 0.42
+    "y": 338,
+    "escala": 0.38
   },
   "angel": {
-    "x": 660,
-    "y": 330,
-    "escala": 0.4
+    "x": 610,
+    "y": 340,
+    "escala": 0.56
   },
   "hoguera": {
-    "x": 1680,
-    "y": 790,
+    "x": 1800,
+    "y": 748,
     "escala": 0.62
   },
   "caminos": {
@@ -162,13 +162,13 @@
     }
   },
   "pastor": {
-    "escalaBase": 0.72
+    "escalaBase": 0.86
   },
   "oveja": {
-    "escalaBase": 0.68,
+    "escalaBase": 0.78,
     "dx": {
-      "estrella": -120,
-      "hoguera": 120
+      "estrella": -162,
+      "hoguera": 162
     },
     "dy": 8
   },
