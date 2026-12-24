@@ -291,6 +291,9 @@ input::placeholder { color: #8a7458; }
 
 /* Antes del turno */
 .turno-de { display: flex; flex-direction: column; gap: 6px; }
+/* En el color del equipo que juega, también en el móvil rival. */
+.turno-de[data-equipo='estrella'] { --equipo-oscuro: var(--estrella-oscuro); }
+.turno-de[data-equipo='hoguera'] { --equipo-oscuro: var(--hoguera-oscuro); }
 .turno-de .persona { font-size: clamp(2.5rem, 13vw, 3.6rem); color: var(--equipo-oscuro); overflow-wrap: anywhere; }
 .marcador { display: flex; gap: 10px; }
 .casilla { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; border-width: 10px; border-image-width: 10px; }

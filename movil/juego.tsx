@@ -46,7 +46,7 @@ export function Preparado({ v, enviar }: Props<'preparado'>) {
         )
       }
     >
-      <div class="panel-pergamino turno-de">
+      <div class="panel-pergamino turno-de" data-equipo={v.turno?.equipo}>
         <p class="sobre">{v.juega ? 'Te toca' : `Juegan los ${NOMBRE_EQUIPO[v.turno!.equipo].replace('Pastores', 'pastores')}`}</p>
         <h1 class="persona">{persona}</h1>
         <p>{v.juega ? `Coge este móvil y da las pistas a tu equipo.` : 'Da las pistas a su equipo.'}</p>
