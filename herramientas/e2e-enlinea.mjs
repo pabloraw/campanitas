@@ -102,14 +102,29 @@ const juega = (f) => f.moviles[f.tele.vista.turno.equipo];
 const rival = (f) => f.moviles[f.tele.vista.turno.equipo === 'estrella' ? 'hoguera' : 'estrella'];
 const todos = (f) => [f.tele, f.moviles.estrella, f.moviles.hoguera];
 
-async function crearFamilia(navegador, n, nombres) {
-  const tele = await abrir(navegador, `tele-${n}`, false);
+async function crearFamilia(navegador, n, nombres, teleMovil = false) {
+  const tele = await abrir(navegador, `tele-${n}`, teleMovil);
   await tele.page.goto(`${BASE}/`);
-  await boton(tele, 'Empezar').waitFor();
-  if (n === 'a') await foto(tele, '02-inicio');
-  await tele.page.locator('button.empezar').click({ force: true }); // late sin parar
+  if (teleMovil) {
+    await boton(tele, 'Usar este móvil para la tele').click();
+    const girar = tele.page.getByText('Poned el móvil en horizontal');
+    await girar.waitFor();
+    await foto(tele, '02-girar');
+    await tele.page.setViewportSize({ width: 812, height: 375 });
+    await girar.waitFor({ state: 'hidden' });
+  } else {
+    await boton(tele, 'Empezar').waitFor();
+    await foto(tele, '02-inicio');
+    await tele.page.locator('button.empezar').click({ force: true }); // late sin parar
+  }
   const codigo = await hasta('la dirección lleva el código', () => codigoDe(tele));
   await fase(tele, 'bienvenida');
+  if (teleMovil) {
+    await hasta('el juego cabe entero y llena el alto del móvil', async () => {
+      const m = await tele.page.locator('.juego').boundingBox();
+      return m.x >= -1 && m.y >= -1 && m.x + m.width <= 813 && m.y + m.height <= 376 && m.height > 370;
+    });
+  }
   const moviles = {};
   for (const e of ['estrella', 'hoguera']) {
     const { url, qr } = tele.vista.conexion.enlaces[e];
@@ -205,15 +220,15 @@ if (compilar.status !== 0) process.exit(1);
 await arrancar();
 const navegador = await chromium.launch({ channel: 'chrome', headless: !process.env.E2E_VER });
 try {
-  paso('La portada en un móvil explica que se abre en la tele');
+  paso('La portada en un móvil ofrece usarlo para la tele');
   const curioso = await abrir(navegador, 'curioso', true);
   await curioso.page.goto(`${BASE}/`);
-  await titulo(curioso, 'Abridlo en la tele');
+  await titulo(curioso, '¿Este móvil será la tele?');
   await foto(curioso, '01-portada-en-movil');
 
-  paso('Dos teles crean su sala y entran cuatro móviles');
+  paso('Dos teles (un ordenador y un móvil) crean su sala y entran cuatro móviles');
   const a = await crearFamilia(navegador, 'a', ['Anselmo', 'Brígida', 'Casilda', 'Dimas']);
-  const b = await crearFamilia(navegador, 'b', ['Eufrasio', 'Fuencisla', 'Gervasio', 'Hermelinda']);
+  const b = await crearFamilia(navegador, 'b', ['Eufrasio', 'Fuencisla', 'Gervasio', 'Hermelinda'], true);
   assert.notEqual(a.codigo, b.codigo);
 
   paso('Sala inventada: aviso en el móvil y en la tele, con una sola acción');

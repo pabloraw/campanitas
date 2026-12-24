@@ -3,6 +3,9 @@ let ctx: AudioContext | null = null;
 let salida: GainNode;
 
 export function activarSonido(): void {
+  // En iPhone, que suene aunque el interruptor de silencio esté puesto.
+  const sesion = (navigator as { audioSession?: { type: string } }).audioSession;
+  if (sesion) sesion.type = 'playback';
   if (!ctx) {
     ctx = new AudioContext();
     const compresor = ctx.createDynamicsCompressor();

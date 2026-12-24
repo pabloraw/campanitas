@@ -73,6 +73,9 @@ llevan su código; los móviles pueden usar wifi o datos.
 1. Subid este proyecto a un repositorio vuestro en GitHub o GitLab.
 2. En Render: «New», «Blueprint», elegid el repositorio y aceptad. Instala, compila y arranca solo.
 3. Abrid la dirección que os dé (`https://….onrender.com`) **en el ordenador de la tele** y pulsad «Empezar».
+   Sin ordenador: abridla en un tercer móvil, pulsad «Usar este móvil para la tele», ponedlo en horizontal
+   y duplicad su pantalla en la tele (Smart View, «Enviar pantalla», AirPlay o cable). Dejadlo enchufado,
+   en «no molestar» y con el juego siempre delante.
 4. Escanead los dos QR. La dirección de la tele lleva ya el código: si se recarga, vuelve a la misma sala.
 
 Conviene saber:

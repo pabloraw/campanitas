@@ -86,8 +86,10 @@ function revisarRescates(v: VistaTele) {
 }
 
 const juego = h('div', 'juego', escena.raiz, fondoPortada, lienzo, hud.raiz, paneles, ...rescates.map((r) => r.el), vuelos, rotulos, inicio, botonMusica, botonChico, conexion);
+// Si la tele es un móvil con la pantalla duplicada, el CSS lo enseña solo en vertical.
+const girar = h('div', 'girar', h('b', '', 'Poned el móvil en horizontal'), h('span', '', 'Si no gira, quitad el bloqueo de giro'));
 const app = document.getElementById('app')!;
-app.replaceChildren(juego);
+app.replaceChildren(juego, girar);
 
 const escalar = () => {
   const k = Math.min(innerWidth / 1920, innerHeight / 1080);
@@ -109,7 +111,12 @@ function quitarInicio() {
 function activar(quitar = true) {
   activado = true;
   son.activarSonido();
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  if (!document.fullscreenElement) {
+    void document.documentElement.requestFullscreen?.()
+      // Android deja fijar el giro a pantalla completa; el iPhone no, y allí se pide girarlo.
+      .then(() => (esMovil ? (screen.orientation as { lock?: (o: string) => Promise<void> }).lock?.('landscape') : undefined))
+      .catch(() => {});
+  }
   void mantenerEncendida();
   if (quitar) quitarInicio();
   setTimeout(() => son.suave(), 120);
@@ -154,8 +161,13 @@ function alSala(motivo: MotivoSinSala) {
   conexion.hidden = true;
   quitarAviso();
   if (motivo === 'falta') {
-    if (esMovil) avisar('Abridlo en la tele', 'Esta página se abre en el ordenador conectado a la tele. Los móviles entran escaneando sus códigos.');
-    else if (activado) crearSala();
+    if (activado) crearSala();
+    else if (esMovil) {
+      avisar('¿Este móvil será la tele?', 'Duplicad su pantalla en la tele y dejadlo ahí toda la partida. Se juega con otros dos móviles, que escanean los códigos de la tele.', {
+        texto: 'Usar este móvil para la tele',
+        hacer: () => { quitarAviso(); activar(false); crearSala(); },
+      });
+    }
   } else if (motivo === 'desconocida') {
     avisar('Esta sala ya no existe', 'Ha caducado o el juego se ha reiniciado.', {
       texto: 'Crear una sala nueva',
@@ -190,7 +202,7 @@ function alError(mensaje: string) {
 }
 
 function revisarBoton() {
-  botonChico.hidden = !inicio.hidden || (activado && son.sonidoActivo() && !!document.fullscreenElement);
+  botonChico.hidden = !inicio.hidden || (activado && son.sonidoActivo() && (!!document.fullscreenElement || !document.fullscreenEnabled));
 }
 document.addEventListener('fullscreenchange', revisarBoton);
 document.addEventListener('visibilitychange', () => {
