@@ -1,10 +1,23 @@
 // Antes de jugar: bienvenida, nombres, reparto y espera.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { MAX_JUGADORES, MAX_NOMBRE, MIN_JUGADORES } from '../compartido/constantes.ts';
+import { otroEquipo } from '../compartido/constantes.ts';
 import { NOMBRE_EQUIPO } from '../compartido/textos.ts';
+import { delEquipo, Enviar } from './sintablero.tsx';
 import { Ajustes, Arte, Boton, Equipos, Pantalla, type Props } from './piezas.tsx';
 
 export function Bienvenida({ v, enviar }: Props<'bienvenida'>) {
+  const otro = otroEquipo(v.equipo);
+  // Sin tablero, este móvil es el que invita al otro.
+  if (v.enlaces && !v.conectados[otro]) {
+    return (
+      <Pantalla clase="portada invitar" pie={<Enviar url={v.enlaces[otro].url} equipo={otro} />}>
+        <h1>Falta el otro móvil</h1>
+        <p>Que lo escanee alguien del equipo {delEquipo(otro)}.</p>
+        <img class="qr" src={v.enlaces[otro].qr} alt="Código para el otro móvil" />
+      </Pantalla>
+    );
+  }
   return (
     <Pantalla
       clase="portada"

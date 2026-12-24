@@ -23,7 +23,7 @@ export interface Dependencias {
   guardar: (estado: Estado) => void;
   conexion: () => ConexionTele;
   cambiarIp: () => void;
-  /** Solo en línea: cifra la partida para que la tele guarde una copia. */
+  /** Solo en línea: cifra la partida para que la tele (o sin tablero, los móviles) guarde una copia. */
   sellar?: (estado: Estado) => string;
 }
 
@@ -42,6 +42,8 @@ export interface Partida {
   revisarSenal: () => void;
   /** Reenvía las vistas (cambió la conexión de la tele, por ejemplo). */
   difundir: (eventos?: Evento[]) => void;
+  /** Cambia la partida entera: una copia más nueva que la recién restaurada. */
+  sustituir: (estado: Estado) => void;
   parar: () => void;
 }
 
@@ -64,14 +66,17 @@ export function crearPartida(dep: Dependencias): Partida {
     } catch (e) {
       console.error(`No se ha podido guardar la partida: ${(e as Error).message}`);
     }
-    const teles = [...fichas].filter(([, f]) => f.rol === 'tele').map(([enlace]) => enlace);
-    enviarCopia(teles, foto);
+    enviarCopia([...fichas].filter(([e, f]) => recibeCopia(e, f)).map(([enlace]) => enlace), foto);
   }
 
-  function enviarCopia(teles: Enlace[], foto: Estado) {
-    if (!dep.sellar || !teles.length) return;
+  /** La tele siempre; los móviles solo sin tablero, y solo quien tiene el puesto. */
+  const recibeCopia = (enlace: Enlace, f: Ficha) =>
+    f.rol === 'tele' || (estado.sinTablero && puestos[f.equipo!] === enlace);
+
+  function enviarCopia(destinos: Enlace[], foto: Estado) {
+    if (!dep.sellar || !destinos.length) return;
     const datos = dep.sellar(foto);
-    for (const enlace of teles) enviar(enlace, { t: 'copia', datos });
+    for (const enlace of destinos) enviar(enlace, { t: 'copia', datos });
   }
 
   function enviar(enlace: Enlace, mensaje: MensajeServidor) {
@@ -82,7 +87,7 @@ export function crearPartida(dep: Dependencias): Partida {
     const env = { ahora: dep.ahora(), conectados: conectados(), maxCartas: max };
     if (ficha.rol === 'tele') enviar(enlace, { t: 'vista', vista: vistaTele(estado, env, dep.conexion()), eventos });
     else if (puestos[ficha.equipo!] === enlace)
-      enviar(enlace, { t: 'vista', vista: vistaMovil(estado, ficha.equipo!, env), eventos });
+      enviar(enlace, { t: 'vista', vista: vistaMovil(estado, ficha.equipo!, env, estado.sinTablero ? dep.conexion().enlaces : undefined), eventos });
   }
 
   function difundir(eventos: Evento[] = []) {
@@ -158,7 +163,7 @@ export function crearPartida(dep: Dependencias): Partida {
     const nuevos = conectados();
     if (anterior.estrella !== nuevos.estrella || anterior.hoguera !== nuevos.hoguera) difundir();
     else enviarVista(enlace, ficha, []);
-    if (ficha.rol === 'tele') enviarCopia([enlace], instantanea(estado, dep.ahora()));
+    if (recibeCopia(enlace, ficha)) enviarCopia([enlace], instantanea(estado, dep.ahora()));
     reprogramar();
   }
 
@@ -207,6 +212,13 @@ export function crearPartida(dep: Dependencias): Partida {
       }
     },
     difundir,
+    sustituir(nuevo) {
+      if (parada) return;
+      estado = ajustarConfig(nuevo, max);
+      guardar();
+      difundir();
+      reprogramar();
+    },
     parar() {
       if (parada) return;
       parada = true;

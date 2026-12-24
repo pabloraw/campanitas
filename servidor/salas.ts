@@ -78,6 +78,8 @@ interface Sala {
   partida: Partida;
   dentro: Set<Visitante>;
   vaciaDesde: number;
+  /** Si se restauró desde una copia: revisión de la copia y la de la partida al montarla. */
+  deCopia?: { copia: number; montada: number };
 }
 
 interface Visitante extends Visita {
@@ -130,17 +132,19 @@ export function crearSalas(dep: DependenciasSalas): Salas {
   /** Con demasiados fallos, esa IP ya no puede ni preguntar: un acierto tampoco le serviría. */
   const vetada = (v: Visitante) => fallosDe(v.ip).size >= lim.fallosPorIp;
 
-  async function conexionDe(base: string, codigo: string): Promise<ConexionTele> {
+  async function conexionDe(base: string, codigo: string, sinTablero: boolean): Promise<ConexionTele> {
     const publica = (dep.url ?? base).replace(/\/+$/, '');
+    // La marca deja saber al móvil que no hay tele incluso cuando la sala ya no existe.
+    const marca = sinTablero ? '?sinTablero' : '';
     const enlace = async (equipo: string) => {
-      const url = `${publica}/s/${codigo}/m/${equipo}`;
+      const url = `${publica}/s/${codigo}/m/${equipo}${marca}`;
       return { url, qr: await QRCode.toDataURL(url, { margin: 2, width: 600, errorCorrectionLevel: 'M' }) };
     };
     return { enlaces: { estrella: await enlace('estrella'), hoguera: await enlace('hoguera') }, ips: [], ip: '', publica: true };
   }
 
   async function montar(codigo: string, estado: Estado, base: string): Promise<Sala> {
-    const conexion = await conexionDe(base, codigo);
+    const conexion = await conexionDe(base, codigo, estado.sinTablero === true);
     const ya = salas.get(codigo);
     if (ya) return ya;
     const partida = crearPartida({
@@ -219,7 +223,7 @@ export function crearSalas(dep: DependenciasSalas): Salas {
   const lleno = (v: Visitante) =>
     enviar(v, { t: 'error', mensaje: 'Ahora mismo hay demasiadas salas abiertas. Probad dentro de un rato.' });
 
-  async function crear(v: Visitante) {
+  async function crear(v: Visitante, sinTablero: boolean) {
     const ahora = dep.ahora();
     const veces = (creadas.get(v.ip) ?? []).filter((t) => ahora - t < lim.ventanaMs);
     if (veces.length >= lim.creacionesPorIp)
@@ -230,19 +234,30 @@ export function crearSalas(dep: DependenciasSalas): Salas {
     while (existentes.has(codigo));
     existentes.add(codigo);
     creadas.set(v.ip, [...veces, ahora]);
-    await montar(codigo, estadoInicial(), v.base);
+    await montar(codigo, { ...estadoInicial(), sinTablero }, v.base);
     enviar(v, { t: 'sala', sala: codigo });
   }
 
-  /** El servidor se reinició sin disco: la tele devuelve la copia cifrada. */
+  /** El servidor se reinició sin disco: la tele (o un móvil sin tablero) devuelve la copia cifrada. */
   async function recuperar(v: Visitante, codigo: string, copia: string) {
     if (vetada(v)) return v.enlace.cerrar();
     if (!esCodigoSala(codigo)) return noExiste(v, codigo);
-    if (!(await abrir(codigo, v.base))) {
-      const estado = respaldo?.abrir(codigo, copia, dep.ahora(), lim.caducaMs);
+    const estado = respaldo?.abrir(codigo, copia, dep.ahora(), lim.caducaMs) ?? null;
+    let sala = await abrir(codigo, v.base);
+    if (!sala) {
       if (!estado) return noExiste(v, codigo);
       if (!hacerSitio()) return lleno(v);
-      await montar(codigo, reanudable(estado), v.base);
+      const vuelta = reanudable(estado);
+      // Si la otra copia se ha adelantado mientras tanto, `montar` devuelve su sala.
+      sala = await montar(codigo, vuelta, v.base);
+      sala.deCopia ??= { copia: estado.revision, montada: vuelta.revision };
+    }
+    // Dos móviles a la vez: gana la copia más nueva, mientras nadie haya jugado sobre la otra.
+    const previa = sala.deCopia;
+    if (estado && previa && estado.revision > previa.copia && sala.partida.estado().revision === previa.montada) {
+      const vuelta = reanudable(estado);
+      sala.deCopia = { copia: estado.revision, montada: vuelta.revision };
+      sala.partida.sustituir(vuelta);
     }
     enviar(v, { t: 'sala', sala: codigo });
   }
@@ -283,7 +298,7 @@ export function crearSalas(dep: DependenciasSalas): Salas {
     v.senal = dep.ahora();
     if (m.t !== 'sala.restaurar' && crudo.length > MAX_MENSAJE) return v.enlace.cerrar();
     if (m.t === 'hola') return hola(v, m.sala, crudo);
-    if (m.t === 'sala.crear') return v.sala ? undefined : crear(v);
+    if (m.t === 'sala.crear') return v.sala ? undefined : crear(v, m.sinTablero === true);
     if (m.t === 'sala.restaurar') return v.sala ? undefined : recuperar(v, m.sala, m.copia);
     if (v.sala) v.sala.partida.recibir(v.enlace, crudo);
     else if (m.t === 'ping') enviar(v, { t: 'pong' });

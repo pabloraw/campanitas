@@ -497,6 +497,56 @@ input::placeholder { color: #8a7458; }
   .turno .reloj img { width: 36px; height: 36px; }
   .alta-fila .boton { font-size: 1.15rem; padding: 0 10px; }
 }
+/* Sin tablero */
+.qr { width: min(72vw, 34dvh, 300px); aspect-ratio: 1; align-self: center; flex: none; background: #fff; border-radius: 16px; padding: 6px; }
+.invitar .qr { width: min(80vw, 40dvh, 340px); border: 4px solid var(--oro); }
+.enviado { font-size: var(--letra-s); line-height: 1.2; font-weight: 800; text-align: center; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.carrera { border: 2px solid var(--oro); border-radius: var(--radio); background: rgb(6 12 36 / 0.78); overflow: hidden; }
+.tanteo { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 12px; }
+.tanteo-equipo { display: flex; flex-direction: column; align-items: center; color: var(--estrella-vivo); line-height: 1.1; }
+.tanteo-equipo[data-de='hoguera'] { order: 1; color: var(--hoguera-vivo); }
+.tanteo-puntos { display: flex; align-items: center; gap: 4px; font-family: var(--fuente-titulo); font-size: 2rem; }
+.tanteo-puntos img { width: 26px; height: 29px; }
+.tanteo-nombre { font-size: 1rem; font-weight: 700; }
+.tanteo-meta { font-family: var(--fuente-titulo); font-size: 1.25rem; color: var(--oro-claro); }
+.camino { --pastor: 19%; position: relative; height: clamp(84px, 14dvh, 120px); }
+.camino-portal { position: absolute; bottom: 2px; left: 50%; height: 100%; width: 32%; object-fit: contain; object-position: bottom; transform: translateX(-50%); }
+.camino-lado { --color: var(--estrella-vivo); position: absolute; inset: 0; }
+.camino-lado[data-de='hoguera'] { --color: var(--hoguera-vivo); }
+/* De su orilla (0) hasta la puerta del portal (1). */
+.camino-lado > * { position: absolute; left: calc(1% + var(--en) * (34% - var(--pastor) / 2)); }
+.camino-lado[data-de='hoguera'] > * { left: auto; right: calc(1% + var(--en) * (34% - var(--pastor) / 2)); }
+.camino-lado i { bottom: 5px; width: 7%; height: 6px; margin-inline: 5%; border-radius: 50%; background: rgb(248 238 216 / 0.25); }
+.camino-lado i.andado { background: var(--color); box-shadow: 0 0 8px var(--color); }
+.camino-pastor { bottom: 8px; width: var(--pastor); height: calc(100% - 10px); object-fit: contain; object-position: bottom; transition: left 1s, right 1s; }
+.musica { align-self: center; min-height: 48px; padding: 0 18px; border-radius: 30px; border: 1px solid rgb(248 238 216 / 0.45); background: rgb(6 12 36 / 0.78); color: var(--marfil); font: 700 1.05rem var(--fuente-texto); cursor: pointer; }
+.belen { position: relative; width: min(100%, 40dvh); align-self: center; }
+.belen img { position: absolute; }
+.dialogo .qr { width: min(60vw, 32dvh, 260px); }
+[data-sin-tablero] .rival .tanteo { flex: none; padding-block: 0; }
+[data-sin-tablero] .rival .tanteo-puntos { font-size: 1.6rem; }
+/* Con dos botones (código y control), el aviso arriba y los dos debajo, a medias. */
+[data-sin-tablero] .relevo { flex-wrap: wrap; }
+[data-sin-tablero] .relevo span { flex: 1 1 40%; }
+[data-sin-tablero] .relevo .boton:first-of-type:not(:last-of-type) ~ .boton, [data-sin-tablero] .relevo .boton:first-of-type:not(:last-of-type) { flex: 1; max-width: none; }
+[data-sin-tablero] .relevo:has(.boton ~ .boton) span { flex-basis: 100%; text-align: center; }
+[data-sin-tablero] .preparado .centrado, [data-sin-tablero] .final .centrado { gap: 10px; }
+/* En «Te toca», que quepan la carrera y la música aunque el nombre ocupe dos líneas. */
+[data-sin-tablero] .preparado .boton.gigante { min-height: 80px; }
+[data-sin-tablero] .preparado .turno-de .persona { font-size: clamp(2.25rem, 11vw, 2.75rem); }
+[data-sin-tablero] .preparado .camino { height: clamp(68px, 11dvh, 110px); }
+@media (max-height: 720px) {
+  .camino { height: 68px; }
+  .tanteo { padding-block: 0; }
+  .tanteo-puntos { font-size: 1.6rem; }
+  [data-sin-tablero] .turno-de > p:last-child { display: none; }
+  [data-sin-tablero] .final .cuerpo { padding-block: 4px; }
+  [data-sin-tablero] .final .centrado { gap: 4px; }
+  [data-sin-tablero] .final .camino { height: 56px; }
+  [data-sin-tablero] .final .musica { min-height: 44px; }
+  [data-sin-tablero] .final .pie { padding-block: 6px 10px; }
+  .belen { width: min(100%, 27dvh); }
+}
 @media (prefers-reduced-motion: reduce) {
   .movil *, .movil *::before { animation: none !important; }
 }

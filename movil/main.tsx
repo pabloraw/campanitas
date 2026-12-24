@@ -2,8 +2,8 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { urlAsset } from '../compartido/assets.ts';
-import { conectar, salaDeRuta, type Cliente, type EstadoConexion } from '../compartido/cliente.ts';
-import type { Equipo } from '../compartido/constantes.ts';
+import { conectar, rutaSinTablero, salaDeRuta, type Cliente, type EstadoConexion } from '../compartido/cliente.ts';
+import { otroEquipo, type Equipo } from '../compartido/constantes.ts';
 import type { MotivoSinSala } from '../compartido/mensajes.ts';
 import { NOMBRE_EQUIPO } from '../compartido/textos.ts';
 import type { Accion, Evento } from '../compartido/tipos.ts';
@@ -13,6 +13,8 @@ import './estilo.css';
 import { bloquearToques } from './bloqueo.ts';
 import { prepararDispositivo, vibrar } from './dispositivo.ts';
 import { Arte, Boton, Pantalla } from './piezas.tsx';
+import { callar, escucharToques, sonar } from './sonar.ts';
+import { delEquipo, Enviar } from './sintablero.tsx';
 import { Apuntar, Bienvenida, Esperar, Reparto } from './preparacion.tsx';
 import { Cuenta, Explicacion, Final, Pausa, Preparado, ResumenJuega, ResumenRival, TurnoJuega, TurnoRival } from './juego.tsx';
 
@@ -25,6 +27,12 @@ const SIN_SALA: Record<MotivoSinSala, [string, string]> = {
   desconocida: ['Esta sala no existe o ha caducado', 'Mirad la tele: si enseña un código nuevo, escanead ese.'],
   llena: ['Esta sala está llena', 'Hay demasiadas pantallas conectadas. Cerrad las que sobren.'],
 };
+/** Sin tablero no hay tele de la que hablar. */
+if (rutaSinTablero()) {
+  SIN_SALA.falta[1] = 'Abrid Campanitas en un móvil y elegid «Sin tablero».';
+  SIN_SALA.desconocida[1] = 'Si el otro móvil enseña un código nuevo, escanead ese. Si no, empezad de nuevo.';
+}
+let sinTablero = rutaSinTablero();
 
 function App() {
   const [datos, setDatos] = useState<{ v: VistaMovil; eventos: Evento[]; recibidaEn: number } | null>(null);
@@ -44,9 +52,13 @@ function App() {
       alVista: (v, eventos, recibidaEn) => {
         setSinSala(null);
         // La primera vista (abrir o recargar) no bloquea: no venía nadie pulsando.
-        if (pantalla !== null && pantalla !== v.pantalla) bloquearToques();
-        pantalla = v.pantalla;
+        // Sin tablero, al entrar el otro móvil la bienvenida cambia «Enviar el enlace» por «Apuntar jugadores».
+        const nueva = v.sinTablero && v.pantalla === 'bienvenida' ? `bienvenida ${v.conectados[otroEquipo(equipo)]}` : v.pantalla;
+        if (pantalla !== null && pantalla !== nueva) bloquearToques();
+        pantalla = nueva;
         setDatos({ v, eventos, recibidaEn });
+        sinTablero = v.sinTablero;
+        if (v.sinTablero) sonar(v, eventos, recibidaEn);
         // La campana suena en la tele; el móvil que juega además vibra.
         if (v.turno?.equipo === v.equipo && eventos.some((e) => e.tipo === 'finTiempo')) vibrar([250, 120, 250]);
       },
@@ -71,6 +83,21 @@ function App() {
   const v = datos?.v;
   useEffect(() => setMenu(false), [v?.pantalla]);
 
+  useEffect(() => {
+    if (sinTablero && (cortado || sinSala || conexion === 'relevado')) callar();
+  }, [cortado, sinSala, conexion]);
+
+  // Sin tablero, el móvil perdido se recupera desde el otro. Se espera un poco, como hace la tele.
+  const otro = otroEquipo(equipo);
+  const falta = !!v?.sinTablero && !v.conectados[otro];
+  const [perdido, setPerdido] = useState(false);
+  const [codigo, setCodigo] = useState(false);
+  useEffect(() => {
+    if (!falta) { setPerdido(false); setCodigo(false); return; }
+    const t = setTimeout(() => setPerdido(true), 4000);
+    return () => clearTimeout(t);
+  }, [falta]);
+
   const enviar = (accion: Accion) => cliente.current?.enviar(accion);
 
   let contenido;
@@ -78,7 +105,12 @@ function App() {
     contenido = (
       <Pantalla
         clase="portada"
-        pie={sinSala !== 'falta' && <Boton onPulsar={() => cliente.current?.reintentar()}>Volver a intentarlo</Boton>}
+        pie={(sinSala !== 'falta' || rutaSinTablero()) && (
+          <>
+            {sinSala !== 'falta' && <Boton onPulsar={() => cliente.current?.reintentar()}>Volver a intentarlo</Boton>}
+            {rutaSinTablero() && sinSala !== 'llena' && <Boton clase="texto" onPulsar={() => location.assign('/')}>Empezar de nuevo</Boton>}
+          </>
+        )}
       >
         <Arte n={`emblema-${equipo}`} clase="emblema" />
         <h1>{SIN_SALA[sinSala][0]}</h1>
@@ -125,10 +157,12 @@ function App() {
   const enPartida = conexion !== 'relevado' && !sinSala && !!v;
   // Durante el turno propio no hay cabecera: todo el sitio es para la palabra.
   const conCabecera = enPartida && v.pantalla !== 'turno-juega';
+  // Durante el turno propio no se estorba; en la bienvenida ya sale el código en grande.
+  const rescate = enPartida && perdido && !!v.enlaces && !['bienvenida', 'turno-juega', 'cuenta'].includes(v.pantalla);
   const conMenu = conCabecera && v.esAnfitrion && !['bienvenida', 'apuntar'].includes(v.pantalla);
 
   return (
-    <div class="movil" data-equipo={equipo} style={{
+    <div class="movil" data-equipo={equipo} data-sin-tablero={v?.sinTablero || undefined} style={{
       // Arriba se oscurece: el brillo de la estrella del fondo ensuciaba los títulos.
       backgroundImage: `linear-gradient(180deg, rgb(7 14 44 / 0.96), rgb(7 14 44 / 0.9) 13%, rgb(7 14 44 / 0) 27%), url(${urlAsset(`fondo-movil-${equipo}`)})`,
     }}>
@@ -139,10 +173,11 @@ function App() {
           {conMenu && <button type="button" class="boton madera" onClick={() => setMenu(true)}>Menú</button>}
         </header>
       )}
-      {enPartida && v.puedeTomarAnfitrion && (
+      {enPartida && (v.puedeTomarAnfitrion || rescate) && (
         <div class="relevo">
           <span>El otro móvil se ha desconectado.</span>
-          <button type="button" class="boton oro" onClick={() => enviar({ tipo: 'anfitrion.tomar' })}>Tomar el control</button>
+          {rescate && <button type="button" class="boton oro" onClick={() => setCodigo(true)}>Ver su código</button>}
+          {v.puedeTomarAnfitrion && <button type="button" class="boton oro" onClick={() => enviar({ tipo: 'anfitrion.tomar' })}>Tomar el control</button>}
         </div>
       )}
       {contenido}
@@ -154,6 +189,17 @@ function App() {
             <p>Se borra la partida y los puntos. Los nombres se conservan.</p>
             <Boton clase="peligro" onPulsar={() => { setMenu(false); enviar({ tipo: 'partida.reiniciar' }); }}>Sí, reiniciar</Boton>
             <Boton clase="oro" onPulsar={() => setMenu(false)}>Seguir jugando</Boton>
+          </div>
+        </div>
+      )}
+      {rescate && codigo && (
+        <div class="velo">
+          <div class="dialogo panel-pergamino">
+            <h2>Móvil {delEquipo(otro)}</h2>
+            <p>Escanead este código con cualquier móvil para seguir.</p>
+            <img class="qr" src={v.enlaces![otro].qr} alt="Código para entrar" />
+            <Enviar url={v.enlaces![otro].url} equipo={otro} clase="oro" />
+            <Boton clase="texto" onPulsar={() => setCodigo(false)}>Cerrar</Boton>
           </div>
         </div>
       )}
@@ -174,4 +220,5 @@ function App() {
 }
 
 prepararDispositivo();
+escucharToques(() => sinTablero);
 render(<App />, document.getElementById('app')!);

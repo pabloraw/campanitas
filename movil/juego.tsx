@@ -5,6 +5,7 @@ import { motivoVigente, NOMBRE_EQUIPO, REGLAS } from '../compartido/textos.ts';
 import type { Accion, Evento, MotivoResumen } from '../compartido/tipos.ts';
 import type { PalabraRevelada } from '../compartido/vistas.ts';
 import { vibrar } from './dispositivo.ts';
+import { Belen, BotonMusica, Carrera, Tanteo } from './sintablero.tsx';
 import { Ajustada, Arte, Boton, Marcador, Pantalla, Reloj, useSegundos, type Props } from './piezas.tsx';
 
 const quedan = (n: number) => (n === 1 ? 'queda 1 palabra' : `quedan ${n} palabras`);
@@ -52,6 +53,8 @@ export function Preparado({ v, enviar }: Props<'preparado'>) {
         <p>{v.juega ? `Coge este móvil y da las pistas a tu equipo.` : 'Da las pistas a su equipo.'}</p>
       </div>
       <p class="datos">Ronda {v.ronda}: {REGLAS[v.ronda].titulo.toLocaleLowerCase('es')}, {quedan(v.restantes)}</p>
+      {v.sinTablero && <Carrera v={v} />}
+      {v.sinTablero && v.juega && <BotonMusica />}
     </Pantalla>
   );
 }
@@ -156,6 +159,7 @@ export function TurnoRival({ v, recibidaEn, enviar, eventos }: Props<'turno-riva
       pie={v.esAnfitrion && <Boton clase="texto" onPulsar={() => enviar({ tipo: 'turno.pausar' })}>Pausar el turno</Boton>}
     >
       <p class="sobre">Juega {v.turno?.persona}, vigilad</p>
+      {v.sinTablero && <Tanteo v={v} />}
       <Reloj v={v} recibidaEn={recibidaEn} clase="enorme" />
       <div class="aviso-jugada" aria-live="assertive">
         {destello ? (
@@ -195,9 +199,11 @@ export function Pausa({ v, enviar }: Props<'pausa'>) {
           : <p class="espera">Seguirá cuando pulse Reanudar el otro equipo.</p>
       }
     >
-      <Arte n="icono-tiempo" clase="emblema" />
+      {!v.sinTablero && <Arte n="icono-tiempo" clase="emblema" />}
       <h1>En pausa</h1>
       <p>Quedan {Math.ceil((v.reloj?.restanteMs ?? 0) / 1000)} segundos{v.turno ? ` a ${v.turno.persona}` : ''}.</p>
+      {v.sinTablero && <Carrera v={v} />}
+      {v.sinTablero && v.juega && <BotonMusica />}
     </Pantalla>
   );
 }
@@ -233,6 +239,8 @@ export function ResumenJuega({ v, enviar }: Props<'resumen-juega'>) {
           ))}
         </ul>
       )}
+      {v.sinTablero && <Carrera v={v} />}
+      {v.sinTablero && <BotonMusica />}
     </Pantalla>
   );
 }
@@ -245,6 +253,7 @@ export function ResumenRival({ v }: Props<'resumen-rival'>) {
     <Pantalla pie={<p class="espera">El otro equipo está revisando su turno.</p>}>
       <h1>{motivo === 'meta' ? '¡Han llegado al portal!' : motivo ? MOTIVO[motivo] : 'Turno terminado'}</h1>
       <p>{v.turno?.persona}: {n === 1 ? '1 acierto' : `${n} aciertos`} y {pases === 1 ? '1 pase' : `${pases} pases`}.</p>
+      {v.sinTablero && <Carrera v={v} />}
       {n > 0 && (
         <div class="panel-pergamino aciertos">
           <ListaPalabras palabras={v.aciertosTurno} />
@@ -267,10 +276,13 @@ export function Final({ v, enviar }: Props<'final'>) {
           : <p class="espera">El otro móvil puede empezar otra partida.</p>
       }
     >
-      <Arte n={`pastor-${figura}-celebrando`} clase="pastor" />
+      {v.sinTablero
+        ? <Belen llegan={empate ? ['estrella', 'hoguera'] : [figura]} />
+        : <Arte n={`pastor-${figura}-celebrando`} clase="pastor" />}
       <h1>{empate ? '¡Llegáis juntos!' : gana ? '¡Habéis ganado!' : '¡Buena carrera!'}</h1>
       <p>{empate ? 'Empate: los dos equipos adoran al Niño a la vez.' : gana ? 'Habéis llegado al portal.' : `Los ${NOMBRE_EQUIPO[figura].replace('Pastores', 'pastores')} llegan primero al portal.`}</p>
-      <Marcador v={v} />
+      {v.sinTablero ? <Carrera v={v} /> : <Marcador v={v} />}
+      {v.sinTablero && v.esAnfitrion && <BotonMusica />}
     </Pantalla>
   );
 }

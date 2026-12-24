@@ -13,8 +13,10 @@ export interface PalabraRevelada { id: number; texto: string; readonly [revelada
 /** Palabra en pantalla: solo existe en la vista `turno-juega`. */
 export interface PalabraEnJuego { texto: string; categoria: string; readonly [enJuego]: true }
 
+export type Enlaces = Record<Equipo, { url: string; qr: string /* data:image/... */ }>;
+
 export interface ConexionTele {
-  enlaces: Record<Equipo, { url: string; qr: string /* data:image/... */ }>;
+  enlaces: Enlaces;
   ips: string[];
   ip: string;
   /** true si los QR usan la URL pública de --url */
@@ -99,6 +101,10 @@ export type VistaMovil = VistaBase & {
   equipo: Equipo;
   esAnfitrion: boolean;
   puedeTomarAnfitrion: boolean;
+  /** Sin tele: el móvil enseña también la carrera, el final y suena. */
+  sinTablero: boolean;
+  /** Solo si `sinTablero`: para invitar al otro móvil o recuperar uno perdido. */
+  enlaces?: Enlaces;
 } & PantallaMovil;
 
 export type Vista = VistaTele | VistaMovil;
@@ -203,11 +209,13 @@ function pantallaMovil(s: Estado, equipo: Equipo, env: EntornoVista): PantallaMo
   }
 }
 
-export function vistaMovil(s: Estado, equipo: Equipo, env: EntornoVista): VistaMovil {
+export function vistaMovil(s: Estado, equipo: Equipo, env: EntornoVista, enlaces?: Enlaces): VistaMovil {
   return {
     ...base(s, env),
     tipo: 'movil',
     equipo,
+    sinTablero: s.sinTablero === true,
+    ...(s.sinTablero && enlaces ? { enlaces } : {}),
     esAnfitrion: s.anfitrion === equipo,
     puedeTomarAnfitrion: s.anfitrion !== null && s.anfitrion !== equipo && !env.conectados[s.anfitrion],
     ...pantallaMovil(s, equipo, env),

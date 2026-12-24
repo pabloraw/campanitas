@@ -39,6 +39,8 @@ export interface Estado {
   fase: Fase;
   config: Config;
   anfitrion: Equipo | null;
+  /** En línea, sin tele: todo se ve en los dos móviles. Se elige al crear la sala y no cambia. */
+  sinTablero: boolean;
   jugadores: Jugador[];
   siguienteJugador: number;
   equipos: Record<Equipo, number[]>;

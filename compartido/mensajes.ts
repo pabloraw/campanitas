@@ -17,8 +17,9 @@ export type MensajeCliente =
       /** Modo en línea: código de la sala, sacado de la dirección. En casa no va. */
       sala?: string;
     }
-  | { t: 'sala.crear' } // solo tele, en línea
-  | { t: 'sala.restaurar'; sala: string; copia: string } // solo tele, en línea: el servidor perdió la sala
+  | { t: 'sala.crear'; sinTablero?: boolean } // desde la portada, en línea
+  /** En línea, el servidor perdió la sala: la manda la tele o, sin tablero, un móvil. */
+  | { t: 'sala.restaurar'; sala: string; copia: string }
   | { t: 'accion'; accion: Accion } // solo móviles
   | { t: 'tele.ip' } // solo tele: pasar a la siguiente IP (tecla I)
   | { t: 'ping' };
@@ -34,7 +35,7 @@ export type MensajeServidor =
   /** En línea: sala creada o recuperada. La tele pone el código en la dirección y manda `hola`. */
   | { t: 'sala'; sala: string }
   | { t: 'sinSala'; motivo: MotivoSinSala }
-  /** En línea, solo a la tele: copia cifrada de la partida, ilegible para el navegador. */
+  /** En línea, a la tele (y sin tablero, a los dos móviles): copia cifrada, ilegible para el navegador. */
   | { t: 'copia'; datos: string };
 
 /** `falta`: la dirección no lleva código. `desconocida`: no existe o ha caducado. */
@@ -48,8 +49,9 @@ export function leerMensajeCliente(crudo: string): MensajeCliente | null {
   switch (m?.t) {
     case 'ping':
     case 'tele.ip':
-    case 'sala.crear':
       return m;
+    case 'sala.crear':
+      return m.sinTablero === undefined || typeof m.sinTablero === 'boolean' ? m : null;
     case 'sala.restaurar':
       return typeof m.sala === 'string' && typeof m.copia === 'string' ? m : null;
     case 'hola':

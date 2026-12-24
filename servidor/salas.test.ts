@@ -437,3 +437,191 @@ test('ir probando códigos corta el socket y veta la IP; insistir en el mismo no
   assert.equal(otro.cerrado, true, 'vetada: ni siquiera un acierto');
   assert.equal(otro.ultimo('vista'), undefined);
 });
+
+// ---------- Sin tablero: dos móviles y ninguna tele ----------
+
+type Mundo = ReturnType<typeof mundo>;
+
+/** Como la portada de un móvil: crea la sala y entran los dos. */
+async function pareja(m: Mundo) {
+  const portada = m.navegador();
+  await portada.hola('tele');
+  await portada.decir({ t: 'sala.crear', sinTablero: true });
+  const codigo = portada.ultimo('sala')!.sala;
+  portada.puerta.cerrar();
+  const moviles = {} as Record<Equipo, ReturnType<Mundo['navegador']>>;
+  /** El rival no recibe ni una palabra sin acertar (la copia va cifrada). */
+  const vigilar = (e: Equipo) => {
+    moviles[e].vigilar = (msg) => {
+      const s = m.salas.partida(codigo)?.estado();
+      if (!s || (s.turno?.equipo === e && s.fase !== 'final')) return;
+      const json = JSON.stringify(msg);
+      for (const p of s.palabras)
+        if (!s.acertadasRonda.includes(p.id)) assert.ok(!json.includes(JSON.stringify(p.texto)), `fuga a ${e}: ${p.texto}`);
+    };
+  };
+  for (const e of EQUIPOS) {
+    moviles[e] = m.navegador();
+    vigilar(e);
+    await moviles[e].hola(e, codigo);
+  }
+  const p = {
+    codigo, moviles,
+    get estado() { return m.salas.partida(codigo)!.estado(); },
+    get juega(): Equipo { return p.estado.turno!.equipo; },
+    async hacer(accion: Accion, equipo: Equipo) {
+      m.pasar(400);
+      await moviles[equipo].decir({ t: 'accion', accion });
+      invariantes(p.estado);
+    },
+    async empezar() {
+      await p.hacer({ tipo: 'apuntar.reclamar' }, 'estrella');
+      for (let i = 0; i < 6; i++) await p.hacer({ tipo: 'jugador.anadir', nombre: `Persona ${i}` }, 'estrella');
+      await p.hacer({ tipo: 'config', cartas: 20 }, 'estrella');
+      await p.hacer({ tipo: 'jugadores.listo' }, 'estrella');
+      await p.hacer({ tipo: 'partida.empezar' }, 'estrella');
+    },
+    async arrancarTurno() {
+      if (p.estado.fase === 'explicacion') await p.hacer({ tipo: 'ronda.entendido' }, p.juega);
+      await p.hacer({ tipo: 'turno.empezar' }, p.juega);
+      m.pasar(3000);
+      assert.equal(p.estado.fase, 'turno');
+    },
+    acertar: () => p.hacer({ tipo: 'turno.acertar', seq: p.estado.turno!.seq }, p.juega),
+  };
+  return p;
+}
+
+test('sin tablero: enlaces y copia en los dos móviles, partida entera y el dato se conserva', async (t) => {
+  const m = mundo(t);
+  const p = await pareja(m);
+  assert.equal(p.estado.sinTablero, true);
+  for (const e of EQUIPOS) {
+    const v = p.moviles[e].vista();
+    assert.equal(v.sinTablero, true);
+    for (const otro of EQUIPOS) {
+      assert.equal(v.enlaces![otro].url, `https://campanitas.test/s/${p.codigo}/m/${otro}?sinTablero`);
+      assert.match(v.enlaces![otro].qr, /^data:image\/png/);
+    }
+    assert.ok(p.moviles[e].ultimo('copia'), `copia a ${e}`);
+  }
+
+  // El relevado deja de recibir copia; quien toma el puesto, la recibe.
+  const viejo = p.moviles.hoguera;
+  const nuevo = m.navegador();
+  await nuevo.hola('hoguera', p.codigo, 'hoguera-2');
+  assert.ok(nuevo.ultimo('copia'));
+  p.moviles.hoguera = nuevo;
+  const recibidos = viejo.recibidos.length;
+
+  await p.empezar();
+  await p.arrancarTurno();
+  await p.acertar();
+  assert.equal(viejo.recibidos.length, recibidos);
+  while (p.estado.fase !== 'final') {
+    if (p.estado.fase === 'resumen') await p.hacer({ tipo: 'resumen.confirmar' }, p.juega);
+    else if (p.estado.fase !== 'turno') await p.arrancarTurno();
+    else await p.acertar();
+  }
+  assert.equal(p.moviles.estrella.vista().pantalla, 'final');
+  await p.hacer({ tipo: 'partida.otra' }, 'estrella');
+  assert.equal(p.estado.sinTablero, true);
+  await p.hacer({ tipo: 'partida.reiniciar' }, 'estrella');
+  assert.equal(p.estado.sinTablero, true);
+
+  m.reiniciar();
+  const vuelve = m.navegador();
+  await vuelve.hola('estrella', p.codigo);
+  assert.equal(vuelve.vista().sinTablero, true);
+  assert.ok(vuelve.vista().enlaces);
+});
+
+test('con tablero: los móviles no reciben enlaces ni copia, aunque haya copia en la sala', async (t) => {
+  const m = mundo(t);
+  const a = await m.familia('Alfa');
+  await a.empezar();
+  await a.arrancarTurno();
+  assert.ok(a.tele.ultimo('copia'));
+  for (const e of EQUIPOS) {
+    const v = a.moviles[e].vista();
+    assert.equal(v.sinTablero, false);
+    assert.equal(v.enlaces, undefined);
+    assert.equal(a.moviles[e].ultimo('copia'), undefined);
+  }
+  const x = m.navegador();
+  await x.hola('tele');
+  await x.decir({ t: 'sala.crear', sinTablero: 'sí' });
+  assert.equal(x.ultimo('sala'), undefined, 'un dato raro no crea nada');
+});
+
+test('sin tablero: un móvil restaura la sala tras reiniciar sin disco, también los dos a la vez', async (t) => {
+  const m = mundo(t);
+  const p = await pareja(m);
+  await p.empezar();
+  await p.arrancarTurno();
+  await p.acertar();
+  const vieja = p.moviles.estrella.ultimo('copia')!.datos;
+  await p.acertar();
+  const nueva = p.moviles.hoguera.ultimo('copia')!.datos;
+  const antes = { puntos: p.estado.puntos, mazo: p.estado.mazo, juega: p.juega };
+
+  /** Los dos piden la sala antes de que el otro haya terminado. */
+  async function volver(copias: string[]) {
+    m.reiniciar({ sinDisco: true });
+    const nav = [m.navegador(), m.navegador()];
+    for (const [i, e] of EQUIPOS.entries()) {
+      await nav[i]!.hola(e, p.codigo);
+      assert.equal(nav[i]!.ultimo('sinSala')?.motivo, 'desconocida');
+    }
+    await Promise.all(copias.map((copia, i) => nav[i]!.decir({ t: 'sala.restaurar', sala: p.codigo, copia })));
+    for (const [i] of copias.entries()) assert.equal(nav[i]!.ultimo('sala')?.sala, p.codigo);
+    for (const [i, e] of EQUIPOS.entries()) await nav[i]!.hola(e, p.codigo);
+    assert.equal(m.salas.total(), 1);
+    return nav;
+  }
+
+  // Uno solo.
+  let nav = await volver([nueva]);
+  assert.equal(p.estado.fase, 'pausa');
+  assert.equal(p.estado.sinTablero, true);
+  assert.deepEqual([p.estado.puntos, p.estado.mazo], [antes.puntos, antes.mazo]);
+  assert.deepEqual(nav.map((n) => n.vista().pantalla), ['pausa', 'pausa']);
+
+  // Los dos, con la vieja delante y detrás: gana la nueva.
+  for (const copias of [[vieja, nueva], [nueva, vieja], [nueva, nueva]]) {
+    nav = await volver(copias);
+    assert.deepEqual([p.estado.puntos, p.estado.mazo], [antes.puntos, antes.mazo]);
+    assert.deepEqual(nav.map((n) => n.vista().revision), [p.estado.revision, p.estado.revision]);
+  }
+
+  // Ya se está jugando: una copia que llega tarde no pisa nada.
+  nav = await volver([vieja]);
+  p.moviles.estrella = nav[0]!;
+  p.moviles.hoguera = nav[1]!;
+  await p.hacer({ tipo: 'turno.reanudar' }, p.juega);
+  const revision = p.estado.revision;
+  const tarde = m.navegador();
+  await tarde.decir({ t: 'sala.restaurar', sala: p.codigo, copia: nueva });
+  assert.equal(tarde.ultimo('sala')?.sala, p.codigo);
+  assert.equal(p.estado.revision, revision);
+});
+
+test('una partida guardada sin el dato es con tablero', async (t) => {
+  const m = mundo(t);
+  const a = await m.familia('Alfa');
+  await a.empezar();
+  m.salas.parar();
+  for (const f of ['partida.json', 'partida.anterior.json']) {
+    const ruta = join(m.dir, 'salas', a.codigo, f);
+    const { sinTablero, ...viejo } = JSON.parse(readFileSync(ruta, 'utf8'));
+    assert.equal(sinTablero, false);
+    writeFileSync(ruta, JSON.stringify(viejo));
+  }
+  m.reiniciar();
+  const movil = m.navegador();
+  await movil.hola('estrella', a.codigo);
+  assert.equal(movil.vista().sinTablero, false);
+  assert.equal(movil.vista().enlaces, undefined);
+  assert.equal(movil.ultimo('copia'), undefined);
+  assert.equal(m.salas.partida(a.codigo)!.estado().sinTablero, false);
+});

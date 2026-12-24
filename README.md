@@ -51,7 +51,7 @@ La partida se guarda sola. Se puede recargar cualquier pantalla o cerrar el jueg
 - En el móvil que apuntó los nombres, «Menú» permite volver a la lista de nombres y borrar los puntos.
 - Al acabar, «Otra partida» repite con las mismas personas.
 
-Suenan villancicos solo por la tele: durante cada turno (bajitos), en la portada y el reparto, y «Adeste fideles»
+Con tablero, suenan villancicos solo por la tele: durante cada turno (bajitos), en la portada y el reparto, y «Adeste fideles»
 al final. Entre turnos y en el resumen, silencio.
 
 ## Las reglas
@@ -78,6 +78,15 @@ llevan su código; los móviles pueden usar wifi o datos.
    en «no molestar» y con el juego siempre delante.
 4. Escanead los dos QR. La dirección de la tele lleva ya el código: si se recarga, vuelve a la misma sala.
 
+**Sin tablero** (solo en internet): si no queréis usar la tele, bastan dos móviles, uno por equipo.
+
+1. En un móvil, abrid la dirección y pulsad «Sin tablero». Ese móvil es de los de la estrella.
+2. El otro escanea el código que sale en él, o recibe el enlace con «Enviar el enlace».
+
+La carrera y el final se ven en los móviles, y suena solo el del equipo que juega. Si un móvil se pierde,
+el otro enseña su código para volver a entrar. Si el servidor se reinicia, los móviles le devuelven la
+partida: no cerréis las dos pestañas ni uséis una ventana privada.
+
 Conviene saber:
 
 - El plan gratuito se duerme cuando nadie lo usa y tarda alrededor de un minuto en despertar. Abrid la web
@@ -99,6 +108,6 @@ Para probarlo en el ordenador: `MODO=online CLAVE_RESPALDO=prueba npm start -- -
 ## Para quien toque el código
 
 `npm test`, `npm run typecheck`, `npm run e2e` (partida completa automática con Chrome, unos 2 minutos y
-medio) y `npm run e2e:enlinea` (dos familias a la vez en modo en línea). En los dos,
+medio) y `npm run e2e:enlinea` (tres familias a la vez en modo en línea, una sin tablero). En los dos,
 `E2E_CAPTURAS=carpeta` guarda imágenes y `E2E_VER=1` las enseña. Las decisiones están en
 `DECISIONES.md` y el reparto técnico en `docs/CONTRATO.md`.

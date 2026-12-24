@@ -23,7 +23,7 @@ export interface Resultado {
 export function estadoInicial(): Estado {
   return {
     version: 1, revision: 0, fase: 'bienvenida', config: { ...CONFIG_INICIAL }, anfitrion: null,
-    jugadores: [], siguienteJugador: 1, equipos: { estrella: [], hoguera: [] },
+    sinTablero: false, jugadores: [], siguienteJugador: 1, equipos: { estrella: [], hoguera: [] },
     rotacion: { estrella: 0, hoguera: 0 }, palabras: [], mazo: [], acertadasRonda: [],
     puntos: { estrella: 0, hoguera: 0 }, ronda: 1, turno: null, finEn: null,
     motivoResumen: null, ganador: null, siguienteEvento: 1,
@@ -132,6 +132,7 @@ function ajustarCartas(s: Estado, max: number) {
 export function ajustarConfig(guardado: Estado, max: number): Estado {
   const s = structuredClone(guardado);
   s.config.cartasManual ??= s.config.cartas !== 40;
+  s.sinTablero = s.sinTablero === true; // las partidas anteriores no lo llevan
   if (['bienvenida', 'apuntando', 'reparto'].includes(s.fase)) ajustarCartas(s, max);
   return s;
 }

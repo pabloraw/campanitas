@@ -22,8 +22,11 @@ export interface Cliente {
   usarEsteMovil: () => void;
   /** Tele, tecla I. */
   cambiarIp: () => void;
-  /** Tele, en línea: crea una sala y pasa la dirección a `/s/CÓDIGO`. */
-  crearSala: () => void;
+  /**
+   * Portada, en línea: crea una sala y pasa la dirección a `/s/CÓDIGO`. Con `sinTablero`, este móvil
+   * carga `/s/CÓDIGO/m/estrella` y juega.
+   */
+  crearSala: (opciones?: { sinTablero?: boolean }) => void;
   /** En línea: volver a pedir la sala de la dirección. */
   reintentar: () => void;
 }
@@ -31,7 +34,11 @@ export interface Cliente {
 /** Código de sala de la dirección `/s/CÓDIGO`; en casa no hay. */
 export const salaDeRuta = (ruta: string = location.pathname): string | null => /^\/s\/([^/]+)/.exec(ruta)?.[1] ?? null;
 
-/** Copia cifrada de la partida que guarda la tele, por sala. El navegador no puede leerla. */
+/** La dirección es de una partida sin tablero. Sirve aunque aún no haya vista (sala caducada, sin red). */
+export const rutaSinTablero = (busqueda: string = location.search): boolean =>
+  new URLSearchParams(busqueda).has('sinTablero');
+
+/** Copia cifrada de la partida que guarda la tele (sin tablero, los móviles). El navegador no puede leerla. */
 const COPIA = 'campanitas.copia.';
 function guardarCopia(sala: string, datos: string) {
   try {
@@ -70,6 +77,10 @@ export function conectar<V extends Vista>(op: OpcionesCliente<V>): Cliente {
   let compilacion: string | null = null;
   let ultimoEvento: number | null = null;
   let restaurando = false;
+  /** Copia mandada y aún sin respuesta. */
+  let esperandoSala = false;
+  /** Se ha pedido una sala sin tablero: al llegar, este móvil pasa a jugar. */
+  let creandoSinTablero = false;
   let otraVez: ReturnType<typeof setTimeout> | undefined;
 
   const mandar = (m: MensajeCliente) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
@@ -80,12 +91,16 @@ export function conectar<V extends Vista>(op: OpcionesCliente<V>): Cliente {
     fueRelevado: sessionStorage.getItem(relevado()) === '1', reclamar, sala: salaDeRuta() ?? undefined,
   });
 
-  /** El servidor no tiene la sala: la tele le devuelve su copia; si no puede ser, se avisa. */
+  /** El servidor no tiene la sala: quien guarde copia se la devuelve; si no puede ser, se avisa. */
   const sinSala = (motivo: MotivoSinSala) => {
     const sala = salaDeRuta();
-    const copia = op.rol === 'tele' && motivo === 'desconocida' && sala && !restaurando ? leerCopia(sala) : null;
+    esperandoSala = false;
+    // Un móvil relevado no restaura: su copia se quedó vieja.
+    const puede = op.rol === 'tele' || sessionStorage.getItem(relevado()) !== '1';
+    const copia = puede && motivo === 'desconocida' && sala && !restaurando ? leerCopia(sala) : null;
     if (copia) {
       restaurando = true;
+      esperandoSala = true;
       return mandar({ t: 'sala.restaurar', sala: sala!, copia });
     }
     op.alSala?.(motivo);
@@ -102,6 +117,8 @@ export function conectar<V extends Vista>(op: OpcionesCliente<V>): Cliente {
     ultimaSenal = Date.now();
     ultimoEvento = null;
     restaurando = false;
+    esperandoSala = false;
+    creandoSinTablero = false;
     clearTimeout(otraVez);
     const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     ws = s;
@@ -125,9 +142,21 @@ export function conectar<V extends Vista>(op: OpcionesCliente<V>): Cliente {
         sessionStorage.setItem(relevado(), '1');
         op.alConexion('relevado');
       } else if (m.t === 'error') {
+        creandoSinTablero = false;
         op.alError?.(m.mensaje);
+        // Sin sitio para restaurar (servidor lleno): el móvil vuelve a probar, con su copia.
+        if (esperandoSala && op.rol === 'movil') {
+          esperandoSala = restaurando = false;
+          clearTimeout(otraVez);
+          otraVez = setTimeout(() => mandar(hola()), 3000);
+        }
       } else if (m.t === 'sala') {
-        history.replaceState(null, '', `/s/${m.sala}`);
+        esperandoSala = false;
+        // La portada es la página de la tele: para jugar hay que cargar la del móvil. Sin dejarla en el
+        // historial: «atrás» en plena partida volvería a ella y se crearía otra sala.
+        if (creandoSinTablero) return location.replace(`/s/${m.sala}/m/estrella?sinTablero`);
+        // El móvil ya está en su dirección; la tele pone el código en la suya.
+        if (op.rol === 'tele') history.replaceState(null, '', `/s/${m.sala}`);
         mandar(hola());
       } else if (m.t === 'sinSala') {
         sinSala(m.motivo);
@@ -152,7 +181,11 @@ export function conectar<V extends Vista>(op: OpcionesCliente<V>): Cliente {
     enviar: (accion) => mandar({ t: 'accion', accion }),
     usarEsteMovil: () => { sessionStorage.removeItem(relevado()); mandar(hola(true)); },
     cambiarIp: () => mandar({ t: 'tele.ip' }),
-    crearSala: () => { clearTimeout(otraVez); mandar({ t: 'sala.crear' }); },
+    crearSala: ({ sinTablero = false } = {}) => {
+      clearTimeout(otraVez);
+      creandoSinTablero = sinTablero;
+      mandar(sinTablero ? { t: 'sala.crear', sinTablero } : { t: 'sala.crear' });
+    },
     reintentar: () => mandar(hola()),
   };
 }

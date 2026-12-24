@@ -137,3 +137,12 @@ Varias familias deben poder jugar a la vez, cada una desde su casa, con una web 
 - **Reinicio del hosting con disco efímero**: la tele guarda una copia de la partida CIFRADA y autenticada (AES-256-GCM, clave `CLAVE_RESPALDO` del servidor), ilegible para el navegador. Si al reconectar el servidor no conoce la sala, la restaura desde esa copia y queda en pausa. Es opcional: si se complica, fuera y se dice.
 - En línea hay HTTPS, así que funciona Wake Lock de verdad.
 - Al implementarlo (copia cifrada incluida): el modo casa sigue en `servidor/servidor.ts` sin cambios; las salas van aparte. Límites de serie: 100 salas, 12 conexiones por sala y 20 salas nuevas por IP y hora; con el cupo lleno se descarta la sala vacía sin empezar más antigua. La copia caduca a las 24 h, como la sala. La IP sale de las cabeceras del proxy y se puede falsear: el tope de salas es la defensa real. Para la portada, «móvil» es pantalla táctil de menos de 600 px de lado corto.
+
+## Jugar sin tablero (petición del usuario del 24-12; solo en línea)
+El modo casa no cambia. En un móvil, la portada pasa a preguntar «¿Cómo vais a jugar?»: «Con tablero en la tele» (lo de siempre) o «Sin tablero», con un móvil por equipo. En ordenador no cambia.
+- Quien elige «Con tablero en la tele» por error tiene un botón «Volver» mientras no haya entrado ningún móvil.
+- El móvil que crea la sala es el de la estrella (la portada no queda en el historial: «atrás» no saca de la partida hacia la elección); enseña el QR y «Enviar el enlace» para el de la hoguera.
+- `sinTablero` se guarda con la partida: sobrevive a «Otra partida», a reiniciar y a los reinicios del servidor. No se deduce de si hay una tele conectada. Las partidas anteriores son con tablero.
+- La copia cifrada la guardan también los dos móviles, que restauran la sala si el servidor la pierde. Si llegan dos copias, gana la más nueva mientras nadie haya jugado sobre la otra. Límite conocido: si un móvil que llevaba rato apagado devuelve su copia antes de que el otro llegue a pedir la sala, la partida se recupera como él la tenía.
+- Los enlaces acaban en `?sinTablero`, para que el móvil no hable de la tele ni cuando la sala ya no existe.
+- Las pantallas: lo que solo se veía en la tele (carrera, tanteo, final con el Belén) pasa a los móviles. Si se pierde un móvil, el otro ofrece su QR. El sonido sale por un solo móvil (el del equipo que juega; en el final, el del anfitrión), con «Quitar música» y «Poner música», que no quita la campana. Esto sustituye, solo sin tablero, a «los móviles no suenan».

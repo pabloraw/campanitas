@@ -88,8 +88,12 @@ function revisarRescates(v: VistaTele) {
 const juego = h('div', 'juego', escena.raiz, fondoPortada, lienzo, hud.raiz, paneles, ...rescates.map((r) => r.el), vuelos, rotulos, inicio, botonMusica, botonChico, conexion);
 // Si la tele es un móvil con la pantalla duplicada, el CSS lo enseña solo en vertical.
 const girar = h('div', 'girar', h('b', '', 'Poned el móvil en horizontal'), h('span', '', 'Si no gira, quitad el bloqueo de giro'));
+// Móvil haciendo de tele: mientras no entre nadie, se puede volver a «¿Cómo vais a jugar?».
+const volver = h('button', 'volver-eleccion', 'Volver');
+volver.hidden = true;
+volver.addEventListener('click', () => location.assign('/'));
 const app = document.getElementById('app')!;
-app.replaceChildren(juego, girar);
+app.replaceChildren(juego, girar, volver);
 
 const escalar = () => {
   const k = Math.min(innerWidth / 1920, innerHeight / 1080);
@@ -159,15 +163,11 @@ function crearSala() {
 function alSala(motivo: MotivoSinSala) {
   sinSala = motivo;
   conexion.hidden = true;
+  volver.hidden = true;
   quitarAviso();
   if (motivo === 'falta') {
     if (activado) crearSala();
-    else if (esMovil) {
-      avisar('¿Este móvil será la tele?', 'Duplicad su pantalla en la tele y dejadlo ahí toda la partida. Se juega con otros dos móviles, que escanean los códigos de la tele.', {
-        texto: 'Usar este móvil para la tele',
-        hacer: () => { quitarAviso(); activar(false); crearSala(); },
-      });
-    }
+    else if (esMovil) elegirModo();
   } else if (motivo === 'desconocida') {
     avisar('Esta sala ya no existe', 'Ha caducado o el juego se ha reiniciado.', {
       texto: 'Crear una sala nueva',
@@ -187,12 +187,37 @@ function alSala(motivo: MotivoSinSala) {
   }
 }
 
+/** Portada en un móvil: se elige entre poner la tele o jugar solo con dos móviles. */
+function elegirModo(mensaje = '') {
+  const opcion = (clase: string, texto: string, detalle: string, hacer: () => void) => {
+    const b = h('button', clase, texto);
+    b.addEventListener('click', hacer);
+    return h('div', 'opcion', b, h('p', '', detalle));
+  };
+  avisar('¿Cómo vais a jugar?', '');
+  avisoSala.firstElementChild!.replaceChildren(
+    h('h1', '', '¿Cómo vais a jugar?'),
+    h('div', 'opciones',
+      opcion('', 'Con tablero en la tele', 'Duplicad la pantalla de este móvil en la tele. Se juega con otros dos.',
+        () => { quitarAviso(); activar(false); crearSala(); }),
+      opcion('secundario', 'Sin tablero', 'Bastan dos móviles, uno por equipo.', () => {
+        // Sin pantalla completa ni sonido de tele: al llegar la sala, este móvil pasa a jugar.
+        for (const b of avisoSala.querySelectorAll('button')) b.disabled = true;
+        cliente?.crearSala({ sinTablero: true });
+      })),
+    ...(mensaje ? [h('p', 'error', mensaje)] : []));
+}
+// Al volver atrás desde la partida, el navegador puede recuperar la portada con los botones apagados.
+addEventListener('pageshow', (ev) => { if (ev.persisted) location.reload(); });
+
 /** En línea: no hay sitio para crear o recuperar la sala. Se dice el motivo y se puede repetir. */
 function alError(mensaje: string) {
   // Con código en la dirección se estaba recuperando: al recargar se vuelve a probar con la copia.
   if (salaDeRuta()) {
     return avisar('No se puede abrir la sala', mensaje, { texto: 'Volver a intentarlo', hacer: () => location.reload() });
   }
+  // En el móvil se vuelve a la elección: la portada de la tele no se ve en vertical.
+  if (esMovil) return elegirModo(mensaje);
   quitarAviso();
   inicio.hidden = false;
   inicio.classList.remove('fuera');
@@ -359,6 +384,8 @@ export function alVista(v: VistaTele, eventos: Evento[], cuando: number) {
   hud.actualizar(v);
   pantalla!.actualizar(v);
   revisarRescates(v);
+  // Solo en línea (hay código en la dirección): en casa no hay elección a la que volver.
+  volver.hidden = !(esMovil && salaDeRuta() && v.fase === 'bienvenida' && !v.conectados.estrella && !v.conectados.hoguera);
 }
 
 export function alConexion(estado: EstadoConexion) {

@@ -1,5 +1,6 @@
-// Modo en línea de punta a punta: DOS familias a la vez (2 teles y 4 móviles en Chrome headless)
-// contra el servidor de producción, con un reinicio sin disco a mitad de partida.
+// Modo en línea de punta a punta: TRES familias a la vez (dos con tablero, 2 teles y 4 móviles, y una sin
+// tablero, solo 2 móviles) en Chrome headless contra el servidor de producción, con un reinicio sin disco
+// a mitad de partida.
 //   npm run e2e:enlinea
 // E2E_PUERTO (24961), E2E_CAPTURAS=carpeta (guarda imágenes), E2E_VER=1 (ventanas visibles).
 // Usa una carpeta de estado temporal. No sale a internet ni despliega nada.
@@ -98,16 +99,22 @@ async function titulo(p, texto) {
 const codigoDe = (p) => /\/s\/([2-9A-HJKMNP-Z]{6})$/.exec(new URL(p.page.url()).pathname)?.[1];
 
 // ---------- Familias ----------
-const juega = (f) => f.moviles[f.tele.vista.turno.equipo];
-const rival = (f) => f.moviles[f.tele.vista.turno.equipo === 'estrella' ? 'hoguera' : 'estrella'];
-const todos = (f) => [f.tele, f.moviles.estrella, f.moviles.hoguera];
+/** La pantalla por la que se sigue la partida: la tele; sin tablero, el móvil de la estrella. */
+const mesa = (f) => f.tele ?? f.moviles.estrella;
+const juega = (f) => f.moviles[mesa(f).vista.turno.equipo];
+const rival = (f) => f.moviles[mesa(f).vista.turno.equipo === 'estrella' ? 'hoguera' : 'estrella'];
+const todos = (f) => [...(f.tele ? [f.tele] : []), f.moviles.estrella, f.moviles.hoguera];
 
 async function crearFamilia(navegador, n, nombres, teleMovil = false) {
   const tele = await abrir(navegador, `tele-${n}`, teleMovil);
   await tele.page.goto(`${BASE}/`);
   if (teleMovil) {
-    await boton(tele, 'Usar este móvil para la tele').click();
+    await boton(tele, 'Con tablero en la tele').click();
     const girar = tele.page.getByText('Poned el móvil en horizontal');
+    await girar.waitFor();
+    // Quien se equivoca puede volver a la elección mientras no haya entrado nadie.
+    await pulsar(tele, 'Volver');
+    await pulsar(tele, 'Con tablero en la tele');
     await girar.waitFor();
     await foto(tele, '02-girar');
     await tele.page.setViewportSize({ width: 812, height: 375 });
@@ -134,7 +141,50 @@ async function crearFamilia(navegador, n, nombres, teleMovil = false) {
   }
   await foto(tele, '03-portada');
   for (const e of ['estrella', 'hoguera']) await moviles[e].page.goto(tele.vista.conexion.enlaces[e].url);
+  await hasta('entran los dos', () => tele.vista.conectados.estrella && tele.vista.conectados.hoguera);
+  assert.equal(await boton(tele, 'Volver').count(), 0, 'con los móviles dentro ya no se vuelve');
   return { n, codigo, nombres, tele, moviles };
+}
+
+const sinMencionarLaTele = async (p) =>
+  assert.doesNotMatch(await p.page.locator('body').innerText(), /\btele\b/i, `${p.nombre} habla de la tele`);
+
+async function crearSinTablero(navegador, nombres) {
+  const moviles = {};
+  for (const e of ['estrella', 'hoguera']) moviles[e] = await abrir(navegador, `${e}-c`, true);
+  const { estrella, hoguera } = moviles;
+  await estrella.page.goto(`${BASE}/`);
+  await pulsar(estrella, 'Sin tablero');
+  const codigo = await hasta('este móvil pasa a jugar', () => {
+    const url = new URL(estrella.page.url());
+    return url.searchParams.has('sinTablero') && /^\/s\/([2-9A-HJKMNP-Z]{6})\/m\/estrella$/.exec(url.pathname)?.[1];
+  });
+  await hasta('bienvenida sin tablero', () => estrella.vista?.pantalla === 'bienvenida');
+  // La portada no queda en el historial (about:blank y la partida): «atrás» no vuelve a la elección.
+  assert.equal(await estrella.page.evaluate(() => history.length), 2);
+  assert.equal(estrella.vista.sinTablero, true);
+  const { url, qr } = estrella.vista.enlaces.hoguera;
+  assert.equal(url, `${BASE}/s/${codigo}/m/hoguera?sinTablero`);
+  assert.ok(qr.startsWith('data:image/'));
+  await sinMencionarLaTele(estrella);
+  await foto(estrella, '03-falta-el-otro');
+  await hoguera.page.goto(url);
+  await hasta('entran los dos', () => hoguera.vista && estrella.vista.conectados.hoguera);
+  await sinMencionarLaTele(hoguera);
+  return { n: 'c', codigo, nombres, tele: null, moviles };
+}
+
+/** Recargar el móvil que juega, a mitad de turno: vuelve a su sala y sigue. */
+async function recargarMovil(f) {
+  const m = juega(f);
+  const { puntos, restantes } = m.vista;
+  m.vista = null;
+  await m.page.reload();
+  await hasta('el móvil recargado vuelve', () => ['turno', 'pausa'].includes(m.vista?.fase));
+  assert.deepEqual(m.vista.puntos, puntos);
+  assert.equal(m.vista.restantes, restantes);
+  if (m.vista.fase === 'pausa') await pulsar(m, 'Reanudar');
+  await hasta('sigue el turno', () => m.vista.pantalla === 'turno-juega' && mesa(f).vista.fase === 'turno');
 }
 
 async function preparar(f, anfitrion) {
@@ -146,14 +196,14 @@ async function preparar(f, anfitrion) {
   await casilla.waitFor();
   await libre(a);
   for (const n of f.nombres) { await casilla.fill(n); await casilla.press('Enter'); }
-  await hasta('los nombres', () => f.tele.vista.jugadores.length === f.nombres.length);
+  await hasta('los nombres', () => mesa(f).vista.jugadores.length === f.nombres.length);
   await a.page.locator('.ajustes').getByRole('button', { name: 'Menos palabras' }).click();
-  await hasta('20 palabras', () => f.tele.vista.config.cartas === 20);
+  await hasta('20 palabras', () => mesa(f).vista.config.cartas === 20);
   await pulsar(a, 'Formar los equipos');
-  await fase(f.tele, 'reparto');
+  await fase(mesa(f), 'reparto');
   await dormir(500);
   await pulsar(a, 'Empezar');
-  await fase(f.tele, 'explicacion');
+  await fase(mesa(f), 'explicacion');
 }
 
 /** Pulsa un botón del turno y espera a que el servidor lo cuente. */
@@ -168,22 +218,22 @@ async function jugada(f, clase) {
     return cambiado();
   });
   const { revision } = m.vista;
-  await hasta(`${f.n}: la tele se entera`, () => f.tele.vista.revision >= revision);
+  await hasta(`${f.n}: la partida se entera`, () => mesa(f).vista.revision >= revision);
 }
 
 async function empezarTurno(f) {
-  if (f.tele.vista.fase === 'explicacion') await pulsar(juega(f), 'Entendido');
-  await fase(f.tele, 'preparado');
+  if (mesa(f).vista.fase === 'explicacion') await pulsar(juega(f), 'Entendido');
+  await fase(mesa(f), 'preparado');
   const m = juega(f);
   await pulsar(m, 'Empezar turno');
-  await fase(f.tele, 'turno', 10000);
+  await fase(mesa(f), 'turno', 10000);
   await hasta('palabra en el móvil', () => m.vista.pantalla === 'turno-juega');
   return m;
 }
 
 /** La palabra en pantalla y las pasadas no llegan a la tele ni al rival de esa sala. */
 function sinFugas(f, palabras) {
-  for (const p of [f.tele, rival(f)])
+  for (const p of [...(f.tele ? [f.tele] : []), rival(f)])
     for (const palabra of palabras)
       assert.ok(!p.tramas.some((t) => t.includes(JSON.stringify(palabra))), `«${palabra}» ha llegado a ${p.nombre}`);
 }
@@ -199,17 +249,21 @@ async function medioTurno(f) {
 }
 
 async function hastaElFinal(f) {
-  const rondas = new Set([f.tele.vista.ronda]);
-  for (let turnos = 0; f.tele.vista.fase !== 'final'; turnos++) {
+  const rondas = new Set([mesa(f).vista.ronda]);
+  for (let turnos = 0; mesa(f).vista.fase !== 'final'; turnos++) {
     assert.ok(turnos < 20, 'la partida no acaba');
-    rondas.add(f.tele.vista.ronda);
-    if (f.tele.vista.fase !== 'turno') await empezarTurno(f);
-    while (f.tele.vista.fase === 'turno') await jugada(f, '.acertar');
-    await fase(f.tele, 'resumen');
+    rondas.add(mesa(f).vista.ronda);
+    if (mesa(f).vista.fase !== 'turno') await empezarTurno(f);
+    while (mesa(f).vista.fase === 'turno') await jugada(f, '.acertar');
+    await fase(mesa(f), 'resumen');
+    if (f.n === 'c' && turnos === 0) {
+      await foto(juega(f), '07-resumen');
+      await foto(rival(f), '07-resumen-rival');
+    }
     await clic(juega(f), juega(f).page.locator('.pantalla:has(.boton.principal) .pie button', { hasText: /^Confirmar/ }));
-    await hasta('resumen confirmado', () => f.tele.vista.fase !== 'resumen');
+    await hasta('resumen confirmado', () => mesa(f).vista.fase !== 'resumen');
   }
-  const { puntos, ganador, meta } = f.tele.vista;
+  const { puntos, ganador, meta } = mesa(f).vista;
   console.log(`  Familia ${f.n}: estrella ${puntos.estrella}, hoguera ${puntos.hoguera}, meta ${meta}, gana ${ganador}, rondas ${[...rondas].join(', ')}`);
   assert.deepEqual([...rondas], [1, 2, 3]);
   assert.ok(ganador === 'empate' ? puntos.estrella === puntos.hoguera : puntos[ganador] >= meta);
@@ -220,16 +274,21 @@ if (compilar.status !== 0) process.exit(1);
 await arrancar();
 const navegador = await chromium.launch({ channel: 'chrome', headless: !process.env.E2E_VER });
 try {
-  paso('La portada en un móvil ofrece usarlo para la tele');
+  paso('La portada en un móvil pregunta cómo se va a jugar');
   const curioso = await abrir(navegador, 'curioso', true);
   await curioso.page.goto(`${BASE}/`);
-  await titulo(curioso, '¿Este móvil será la tele?');
+  await titulo(curioso, '¿Cómo vais a jugar?');
+  await boton(curioso, 'Con tablero en la tele').waitFor();
+  await boton(curioso, 'Sin tablero').waitFor();
   await foto(curioso, '01-portada-en-movil');
 
   paso('Dos teles (un ordenador y un móvil) crean su sala y entran cuatro móviles');
   const a = await crearFamilia(navegador, 'a', ['Anselmo', 'Brígida', 'Casilda', 'Dimas']);
   const b = await crearFamilia(navegador, 'b', ['Eufrasio', 'Fuencisla', 'Gervasio', 'Hermelinda'], true);
-  assert.notEqual(a.codigo, b.codigo);
+  paso('Una tercera familia juega sin tablero, con dos móviles');
+  const c = await crearSinTablero(navegador, ['Indalecio', 'Jacinta', 'Leocadio', 'Macaria']);
+  const familias = [a, b, c];
+  assert.equal(new Set(familias.map((f) => f.codigo)).size, 3);
 
   paso('Sala inventada: aviso en el móvil y en la tele, con una sola acción');
   await curioso.page.goto(`${BASE}/s/ZZZZZZ/m/estrella`);
@@ -245,9 +304,18 @@ try {
   await fase(otra, 'bienvenida');
   await otra.page.context().close();
 
-  paso('Las dos preparan y empiezan a la vez');
-  await Promise.all([preparar(a, 'estrella'), preparar(b, 'hoguera')]);
-  await Promise.all([medioTurno(a), medioTurno(b)]);
+  paso('Sala sin tablero que no existe: el móvil no habla de la tele');
+  await curioso.page.goto(`${BASE}/s/ZZZZZZ/m/hoguera?sinTablero`);
+  await titulo(curioso, 'Esta sala no existe o ha caducado');
+  await sinMencionarLaTele(curioso);
+
+  paso('Las tres preparan y empiezan a la vez');
+  await Promise.all([preparar(a, 'estrella'), preparar(b, 'hoguera'), preparar(c, 'estrella')]);
+  await Promise.all(familias.map(medioTurno));
+  await foto(juega(c), '07-turno');
+
+  paso('Sin tablero: recargar el móvil que juega a mitad de turno');
+  await recargarMovil(c);
 
   paso('Recargar la tele vuelve a la misma sala');
   a.tele.vista = null;
@@ -256,53 +324,70 @@ try {
   assert.equal(codigoDe(a.tele), a.codigo);
   assert.equal(a.tele.vista.puntos[a.tele.vista.turno.equipo], 2);
 
-  paso('El servidor se reinicia y pierde el disco: las teles devuelven su copia cifrada');
-  const antes = [a, b].map((f) => ({ puntos: f.tele.vista.puntos, restantes: f.tele.vista.restantes, palabra: juega(f).vista.palabra.texto }));
-  for (const f of [a, b]) {
-    const copia = await f.tele.page.evaluate((c) => JSON.parse(localStorage.getItem(`campanitas.copia.${c}`)).datos, f.codigo);
-    const claro = Buffer.from(copia, 'base64').toString('utf8');
-    assert.ok(copia.length > 500 && !claro.includes(antes[0].palabra) && !claro.includes(f.nombres[0]), 'la copia va cifrada');
+  paso('El servidor se reinicia y pierde el disco: las teles y, sin tablero, los móviles devuelven su copia cifrada');
+  const antes = familias.map((f) => ({ puntos: mesa(f).vista.puntos, restantes: mesa(f).vista.restantes, palabra: juega(f).vista.palabra.texto }));
+  for (const [i, f] of familias.entries()) {
+    for (const p of f.tele ? [f.tele] : todos(f)) {
+      const copia = await p.page.evaluate((c) => JSON.parse(localStorage.getItem(`campanitas.copia.${c}`)).datos, f.codigo);
+      const claro = Buffer.from(copia, 'base64').toString('utf8');
+      assert.ok(copia.length > 500 && !claro.includes(antes[i].palabra) && !claro.includes(f.nombres[0]), 'la copia va cifrada');
+    }
   }
   await parar();
   rmSync(join(estado, 'salas'), { recursive: true, force: true });
-  for (const f of [a, b]) for (const p of todos(f)) p.vista = null;
+  for (const f of familias) for (const p of todos(f)) p.vista = null;
   await dormir(1500);
   await foto(a.moviles.estrella, '06-sin-conexion');
   await arrancar();
-  for (const [i, f] of [a, b].entries()) {
+  for (const [i, f] of familias.entries()) {
     for (const p of todos(f)) await fase(p, 'pausa', 30000);
-    assert.deepEqual(f.tele.vista.puntos, antes[i].puntos);
-    assert.equal(f.tele.vista.restantes, antes[i].restantes);
-    assert.equal(codigoDe(f.tele), f.codigo);
+    assert.deepEqual(mesa(f).vista.puntos, antes[i].puntos);
+    assert.equal(mesa(f).vista.restantes, antes[i].restantes);
+    if (f.tele) assert.equal(codigoDe(f.tele), f.codigo);
   }
+  assert.ok(todos(c).every((p) => p.vista.sinTablero), 'sigue siendo sin tablero');
   await foto(a.tele, '07-recuperada');
   await foto(juega(a), '07-recuperada');
-  for (const [i, f] of [a, b].entries()) {
+  await foto(rival(c), '07-recuperada');
+  for (const [i, f] of familias.entries()) {
     const m = juega(f);
     await pulsar(m, 'Reanudar');
-    await fase(f.tele, 'turno', 10000);
+    await fase(mesa(f), 'turno', 10000);
     await hasta('la misma palabra', () => m.vista.pantalla === 'turno-juega' && m.vista.palabra.texto === antes[i].palabra);
   }
+  await foto(rival(c), '07-turno-del-otro');
 
-  paso('Las dos partidas hasta el portal, a la vez');
-  await Promise.all([hastaElFinal(a), hastaElFinal(b)]);
+  paso('Las tres partidas hasta el portal, a la vez');
+  await Promise.all(familias.map(hastaElFinal));
   await dormir(5000);
   for (const f of [a, b]) await foto(f.tele, '08-final');
-  await foto(a.moviles.estrella, '08-final');
+  for (const p of [a.moviles.estrella, ...todos(c)]) await foto(p, '08-final');
+  for (const p of todos(c)) assert.equal(p.vista.ganador, mesa(c).vista.ganador);
+  // Sin tablero, a ningún móvil le ha llegado la palabra de un turno que no era suyo.
+  for (const [e, p] of Object.entries(c.moviles)) {
+    const ajenas = p.tramas.map((t) => JSON.parse(t))
+      .filter((m) => m.t === 'vista' && m.vista.palabra && (m.vista.pantalla !== 'turno-juega' || m.vista.turno.equipo !== e));
+    assert.equal(ajenas.length, 0, `${p.nombre} ha recibido palabras del otro`);
+  }
 
-  paso('Otra partida en una sala no toca la otra');
+  paso('Otra partida en una sala no toca las otras, y sin tablero sigue sin tablero');
   const revision = b.tele.vista.revision;
   await pulsar(a.moviles.estrella, 'Otra partida');
   await fase(a.tele, 'reparto');
+  await pulsar(c.moviles.estrella, 'Otra partida');
+  await fase(c.moviles.estrella, 'reparto');
+  assert.equal(c.moviles.estrella.vista.sinTablero, true);
   await dormir(500);
   assert.equal(b.tele.vista.fase, 'final');
   assert.equal(b.tele.vista.revision, revision);
 
-  paso('Ningún mensaje de una sala ha llegado a la otra');
-  for (const [de, ajena] of [[a, b], [b, a]]) {
-    const recibido = todos(ajena).flatMap((p) => p.tramas).filter((t) => !t.startsWith('{"t":"copia"')).join('\n');
-    assert.ok(recibido.length > 1000);
-    for (const x of [de.codigo, ...de.nombres]) assert.ok(!recibido.includes(x), `«${x}» ha llegado a la familia ${ajena.n}`);
+  paso('Ningún mensaje de una sala ha llegado a otra');
+  for (const de of familias) {
+    for (const ajena of familias.filter((f) => f !== de)) {
+      const recibido = todos(ajena).flatMap((p) => p.tramas).filter((t) => !t.startsWith('{"t":"copia"')).join('\n');
+      assert.ok(recibido.length > 1000);
+      for (const x of [de.codigo, ...de.nombres]) assert.ok(!recibido.includes(x), `«${x}» ha llegado a la familia ${ajena.n}`);
+    }
   }
 
   paso('Demasiadas salas desde el mismo sitio: la tele lo dice');
@@ -322,7 +407,7 @@ try {
   await foto(tarde, '09-demasiadas-salas');
 
   assert.deepEqual(errores, [], 'errores en las pantallas');
-  console.log('\nDos partidas en línea correctas.');
+  console.log('\nTres partidas en línea correctas.');
 } catch (e) {
   console.error(`\nFALLO: ${e.stack}\n\nErrores de las pantallas:\n${errores.join('\n')}\n\nServidor:\n${salida}`);
   process.exitCode = 1;

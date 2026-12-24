@@ -199,11 +199,13 @@ Solo con `MODO=online`. Sin él todo lo anterior queda igual: una partida, sin c
 | Mensaje | Sentido | Cuándo |
 |---|---|---|
 | `hola` con `sala` | navegador | el cliente la saca de la dirección |
-| `sala.crear` | tele | botón «Empezar» en `/` |
-| `sala {sala}` | servidor | creada o recuperada; la tele cambia la dirección sin recargar y manda `hola` |
+| `sala.crear {sinTablero?}` | portada | «Empezar» o «Con tablero en la tele»; con `sinTablero: true`, «Sin tablero» |
+| `sala {sala}` | servidor | creada o recuperada; la tele cambia la dirección sin recargar y manda `hola` (el móvil solo manda `hola`) |
 | `sinSala {motivo}` | servidor | `falta` (sin código), `desconocida` (no existe o caducó), `llena` |
-| `copia {datos}` | servidor, solo teles | en cada cambio y cada segundo con el reloj en marcha |
-| `sala.restaurar {sala, copia}` | tele | tras `desconocida`, si tiene copia en `localStorage` |
+| `copia {datos}` | servidor, a las teles (sin tablero, también a los dos móviles con puesto) | al decir `hola`, en cada cambio y cada segundo con el reloj en marcha |
+| `sala.restaurar {sala, copia}` | tele o móvil | tras `desconocida`, si tiene copia en `localStorage` |
+
+**Sin tablero.** `Estado.sinTablero` (ausente en partidas guardadas antes: `false`) se fija al crear la sala. `VistaMovil` añade `sinTablero` y, solo si es `true`, `enlaces: {estrella, hoguera}` con `{url, qr}`; las direcciones acaban en `?sinTablero`. En `compartido/cliente.ts`, `crearSala({sinTablero: true})` carga `/s/CÓDIGO/m/estrella?sinTablero` al llegar `sala`, y `rutaSinTablero()` dice si la dirección es de esas, aun sin vista. Un móvil relevado no restaura. Si llegan dos copias, `salas.ts` deja la de mayor revisión mientras nadie haya actuado sobre la restaurada (`Partida.sustituir`).
 
 **Aislamiento.** Un socket está como mucho en una sala y sus mensajes solo llegan a la `Partida` de esa sala. Cada sala guarda en `DIR_ESTADO/salas/CÓDIGO/` (sin `fsync`) y se lee del disco cuando alguien la pide; un turno en marcha vuelve en pausa.
 
@@ -217,4 +219,5 @@ Solo con `MODO=online`. Sin él todo lo anterior queda igual: una partida, sin c
 - salas: mensajes nuevos (ver «Modo en línea»); `Dependencias` de `partida.ts` admite `sellar`; `Cliente` añade `crearSala` y `reintentar`, y `OpcionesCliente`, `alSala`. `PROTOCOLO` sigue en 1: todo es añadido.
 - arte definitivo: cambian las tipografías, `escena.json` (escalas, hoguera, estrella, ángel y separación de la oveja) y el orden de dibujo (terreno, losas del camino, portal y figuras, hoguera, ovejas, pastores, ángel). Nuevos `tele/camino.ts`, `tele/musica.ts`, `tele/villancicos.ts` y `assets/PROMPTS.md`. Sin cambios de mensajes ni de vistas.
 - baraja configurable: `config.cartas` pasa a número y se añade `config.cartasManual`; desaparece `OPCIONES_CARTAS`; `VistaBase` añade `ajuste`; `EntornoVista` pide `maxCartas`.
+- sin tablero: `Estado.sinTablero`, `sala.crear` con `sinTablero`, `VistaMovil` con `sinTablero` y `enlaces`, copia y restauración también en los móviles, `rutaSinTablero`. `PROTOCOLO` sigue en 1.
 - corrección 1: `VistaTele` añade `motivo` (solo en `resumen`); `textos.ts` exporta `motivoVigente`; `escena.json` añade `pastor.tramo`; constantes `BLOQUEO_PANTALLA_MS` y `BLOQUEO_RESUMEN_MS`; `Limites` añade `conexionesPorIp`, `fallosPorSocket` y `fallosPorIp`, y `Puerta`, `enSala`.

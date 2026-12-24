@@ -183,6 +183,8 @@
 @media (pointer: coarse) and (orientation: portrait) { .girar { display: flex; } }
 @media (pointer: coarse) { .juego .boton-musica, .juego .reactivar { padding: 16px 40px; font-size: 52px; border-radius: 60px; } }
 
+.volver-eleccion { position: fixed; left: 8px; top: 8px; z-index: 6; min-height: 48px; padding: 0 20px; border: 2px solid var(--oro); border-radius: 30px; background: rgb(10 20 56 / 0.9); color: var(--marfil); font: 700 18px var(--fuente-texto); cursor: pointer; }
+
 /* ---------- Inicio ---------- */
 .inicio { transition: opacity 0.7s; }
 .inicio.fuera { opacity: 0; pointer-events: none; }
@@ -215,6 +217,14 @@
   padding: 0.4em 1.2em; border-radius: 90px; border: 5px solid var(--oro-claro); background: linear-gradient(#ffd97a, #e8931f);
   color: var(--tinta); font: 400 clamp(1.5rem, 4.5vmin, 3rem) var(--fuente-titulo); cursor: pointer;
 }
+/* Portada del móvil: «¿Cómo vais a jugar?». En apaisado, las dos opciones van en paralelo. */
+.aviso-sala .opciones { display: flex; flex-direction: column; gap: 5vmin; align-self: stretch; }
+.aviso-sala .opcion { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2vmin; }
+.aviso-sala .opcion button { width: 100%; min-height: var(--toque-minimo); padding: 0.4em 0.6em; line-height: 1.15; }
+.aviso-sala button.secundario { background: var(--marfil); border-color: #c98a26; }
+.aviso-sala button:disabled { opacity: 0.6; }
+.aviso-sala p.error { color: var(--carmesi); }
+@media (orientation: landscape) { .aviso-sala .opciones { flex-direction: row; } }
 
 /* ---------- Móvil perdido: bajo su tanteo, sin tapar a los pastores ---------- */
 .rescate { position: absolute; top: 250px; width: 230px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 24px; font-weight: 700; line-height: 1.2; border-radius: 22px; background: rgb(6 12 36 / 0.9); box-shadow: 0 12px 24px rgb(0 0 0 / 0.55); }
