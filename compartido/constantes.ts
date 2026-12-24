@@ -7,8 +7,9 @@ export const otroEquipo = (e: Equipo): Equipo => (e === 'estrella' ? 'hoguera' :
 export const OPCIONES_SEGUNDOS = [30, 40, 60] as const;
 export const SEGUNDOS_RECOMENDADOS = 40;
 
-/** Tamaño de la baraja: de MIN_CARTAS al máximo que dé baraja.json, de PASO_CARTAS en PASO_CARTAS. */
+/** Tamaño de la baraja: de MIN_CARTAS a MAX_CARTAS (o menos, si baraja.json no da para tanto), de PASO_CARTAS en PASO_CARTAS. */
 export const MIN_CARTAS = 20;
+export const MAX_CARTAS = 60;
 export const PASO_CARTAS = 4;
 export interface Config {
   cartas: number;
@@ -22,7 +23,7 @@ export const cartasValidas = (n: unknown, max: number): n is number =>
 
 /** 2 palabras por jugador, al múltiplo de 4 más cercano (los empates hacia arriba), entre 24 y 60. */
 export const cartasRecomendadas = (jugadores: number, max: number): number =>
-  Math.min(max, 60, Math.max(24, Math.round((jugadores * 2) / PASO_CARTAS) * PASO_CARTAS));
+  Math.min(max, MAX_CARTAS, Math.max(24, Math.round((jugadores * 2) / PASO_CARTAS) * PASO_CARTAS));
 
 /**
  * Duración orientativa, redondeada a 5 minutos: cada palabra se juega 3 veces, se aciertan unas

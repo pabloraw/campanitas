@@ -61,7 +61,7 @@ Ante cada duda se ha elegido lo más sencillo y fiable. Lo escrito aquí es vinc
 - El anfitrión es el equipo, no el aparato. El móvil que juega puede pausar, y saltar a una persona ausente antes de empezar; el anfitrión puede volver a la lista de nombres (reiniciar).
 - El identificador de cada móvil vive en la pestaña (`sessionStorage`): recargar conserva el puesto, escanear de nuevo el QR toma el relevo.
 - La campana y el resto de sonidos salen solo por la tele.
-- Si alguien cambia `baraja.json`, el tamaño máximo sale de la categoría más corta (con menos de 20 en total, no arranca).
+- Si alguien cambia `baraja.json`, el tamaño máximo es 60 o lo que dé la categoría más corta (con menos de 20 en total, no arranca).
 
 ## Tele
 - El botón grande «Empezar» solo tapa la portada. Si la partida avanza o se recarga a mitad, se ve el juego y queda un botón pequeño abajo a la derecha para recuperar sonido y pantalla completa.
@@ -114,7 +114,8 @@ Idea común: menos marcos y una sola cosa principal por pantalla.
 
 ## Tamaño de la baraja configurable (petición posterior; sustituye a «40 o 60»)
 Lo implementa el paso «baraja configurable», después de la integración 1.
-- **De 20 a 60 palabras, de 4 en 4**, siempre las mismas por categoría (total / 4). Así el total de aciertos es par y la meta `total × 3 / 2 + 1` y el empate exacto siguen valiendo. El máximo sale de la categoría más corta de `baraja.json`: si se añaden palabras, sube solo.
+- **De 20 a 60 palabras, de 4 en 4**, siempre las mismas por categoría (total / 4). Así el total de aciertos es par y la meta `total × 3 / 2 + 1` y el empate exacto siguen valiendo. El máximo es 60, o menos si la categoría más corta de `baraja.json` no da para tanto: añadir palabras da variedad, no partidas más largas.
+- **Sin repetir entre partidas**: cada sala recuerda las palabras sorteadas (`Estado.usadas`); la siguiente partida saca primero las que no han salido y después las más antiguas. Una sala nueva empieza sin memoria.
 - **Recomendado = 2 palabras por jugador**, redondeado al múltiplo de 4 más cercano, entre 24 y 60 (12 jugadores, 24; 16, 32; 20, 40; 24, 48; 30 o más, 60). Con unos 5 aciertos por turno, todos dan pistas al menos una vez.
 - Viene ya elegido el recomendado según los apuntados. Si cambian los jugadores se recalcula, salvo que el anfitrión lo haya cambiado a mano; siempre puede volver al recomendado.
 - **Turnos**: 30, 40 o 60 s, recomendado 40.

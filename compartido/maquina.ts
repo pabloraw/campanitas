@@ -24,7 +24,7 @@ export function estadoInicial(): Estado {
   return {
     version: 1, revision: 0, fase: 'bienvenida', config: { ...CONFIG_INICIAL }, anfitrion: null,
     sinTablero: false, jugadores: [], siguienteJugador: 1, equipos: { estrella: [], hoguera: [] },
-    rotacion: { estrella: 0, hoguera: 0 }, palabras: [], mazo: [], acertadasRonda: [],
+    rotacion: { estrella: 0, hoguera: 0 }, palabras: [], usadas: [], mazo: [], acertadasRonda: [],
     puntos: { estrella: 0, hoguera: 0 }, ronda: 1, turno: null, finEn: null,
     motivoResumen: null, ganador: null, siguienteEvento: 1,
   };
@@ -133,6 +133,7 @@ export function ajustarConfig(guardado: Estado, max: number): Estado {
   const s = structuredClone(guardado);
   s.config.cartasManual ??= s.config.cartas !== 40;
   s.sinTablero = s.sinTablero === true; // las partidas anteriores no lo llevan
+  s.usadas ??= s.palabras.map((p) => p.texto);
   if (['bienvenida', 'apuntando', 'reparto'].includes(s.fase)) ajustarCartas(s, max);
   return s;
 }
@@ -248,12 +249,18 @@ function aplicarAccion(previo: Estado, a: Accion, equipo: Equipo, ctx: Contexto)
         if (!esAnfitrion || s.fase !== 'reparto') return false;
         limpiarPartida();
         ajustarCartas(s, maxCartas(ctx.baraja));
-        const montones = ctx.baraja.categorias.map((c) => ({ nombre: c.nombre, palabras: mezclar(c.palabras, ctx.azar) }));
+        // Primero las que no han salido (-1) y después las que hace más que salieron.
+        const montones = ctx.baraja.categorias.map((c) => ({
+          nombre: c.nombre,
+          palabras: mezclar(c.palabras, ctx.azar).sort((x, y) => s.usadas.indexOf(x) - s.usadas.indexOf(y)),
+        }));
         // Una de cada categoría por turno: siempre las mismas de cada una.
         s.palabras = Array.from({ length: s.config.cartas }, (_, i) => {
           const c = montones[i % montones.length]!;
           return { id: i + 1, texto: c.palabras[Math.floor(i / montones.length)]!, categoria: c.nombre };
         });
+        const sorteadas = s.palabras.map((p) => p.texto);
+        s.usadas = [...s.usadas.filter((x) => !sorteadas.includes(x)), ...sorteadas];
         s.rotacion = { estrella: 0, hoguera: 0 };
         nuevaRonda(1, ctx.azar() < 0.5 ? 'estrella' : 'hoguera');
         return;

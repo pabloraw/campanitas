@@ -107,15 +107,33 @@ test('valores no válidos: ni se aplican ni rompen nada', () => {
 });
 
 test('el máximo sale de la categoría más corta de baraja.json', () => {
-  assert.equal(maxCartas(barajaDe(18, 17, 17, 19)), 68);
+  assert.equal(maxCartas(barajaDe(13, 12, 12, 14)), 48);
+  assert.equal(maxCartas(barajaDe(40, 40, 40, 40)), 60); // más palabras no alargan la partida
   assert.equal(maxCartas(barajaDe(15, 15, 15, 9)), 36);
   assert.throws(() => validarBaraja(barajaDe(15, 15, 15, 4)), /al menos 5/);
   const corta = mesa(30, barajaDe(15, 15, 15, 9));
   assert.equal(corta.cartas, 36);
   assert.ok(corta.hacer({ tipo: 'config', cartas: 40 }).error);
   const larga = mesa(8, barajaDe(20, 20, 20, 20));
-  larga.hacer({ tipo: 'config', cartas: 80 });
-  assert.equal(larga.cartas, 80);
+  assert.ok(larga.hacer({ tipo: 'config', cartas: 64 }).error);
+});
+
+test('otra partida saca primero las palabras que no han salido, y después las más antiguas', () => {
+  const m = mesa(20, barajaDe(25, 25, 25, 25)); // 10 por categoría y partida
+  const jugar = () => {
+    m.hacer({ tipo: 'jugadores.listo' });
+    m.hacer({ tipo: 'partida.empezar' });
+    const textos = m.estado.palabras.map((p) => p.texto);
+    m.hacer({ tipo: 'partida.reiniciar' });
+    return textos;
+  };
+  const [a, b, c] = [jugar(), jugar(), jugar()];
+  assert.equal(new Set([...a, ...b]).size, 80);
+  assert.equal(new Set([...a, ...b, ...c]).size, 100); // las 20 que faltaban
+  assert.ok(c.every((t) => !b.includes(t))); // y las repetidas, de la primera
+  assert.equal(m.estado.usadas.length, 100);
+  const { usadas: _, ...vieja } = m.estado;
+  assert.deepEqual(ajustarConfig(vieja as Estado, 60).usadas, []);
 });
 
 test('partida guardada con el formato anterior (cartas 40 o 60, sin cartasManual)', () => {

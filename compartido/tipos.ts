@@ -47,6 +47,8 @@ export interface Estado {
   /** Índice (sin reducir) de la persona que da pistas en cada equipo. */
   rotacion: Record<Equipo, number>;
   palabras: Palabra[];
+  /** Textos ya sorteados en esta sala, del más antiguo al más reciente: la siguiente partida saca antes los demás. */
+  usadas: string[];
   /** Ids por jugar en la ronda; mazo[0] es la palabra en pantalla. */
   mazo: number[];
   acertadasRonda: number[];

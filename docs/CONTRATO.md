@@ -37,7 +37,7 @@ Vinculan `DECISIONES.md` y este archivo. Los tipos de `compartido/` mandan sobre
 
 **Baraja.** Leer `baraja.json` al arrancar con `validarBaraja`; si falla, mensaje claro y salir. La partida guardada lleva sus propias palabras.
 
-**Tamaño.** De `MIN_CARTAS` (20) a `maxCartas(baraja)` (la categoría más corta por el número de categorías; hoy 60), de 4 en 4. `config` lleva `{cartas, cartasManual, segundos}`. La acción `config` con un número no válido devuelve error y no cambia nada. Mientras `cartasManual` es false, la máquina pone el recomendado (`cartasRecomendadas`) al cambiar los jugadores. Al crear la partida, `ajustarConfig` pone al día lo guardado, también el formato sin `cartasManual`.
+**Tamaño.** De `MIN_CARTAS` (20) a `maxCartas(baraja)` (la categoría más corta por el número de categorías, con tope `MAX_CARTAS`, 60), de 4 en 4. `config` lleva `{cartas, cartasManual, segundos}`. La acción `config` con un número no válido devuelve error y no cambia nada. Mientras `cartasManual` es false, la máquina pone el recomendado (`cartasRecomendadas`) al cambiar los jugadores. Al crear la partida, `ajustarConfig` pone al día lo guardado, también el formato sin `cartasManual`.
 
 **Estado.** Única copia en memoria, modificada solo con `compartido/maquina.ts`:
 - `aplicar(estado, accion, equipoDelSocket, {ahora: Date.now(), azar: Math.random, conectados, baraja})` devuelve `{estado, eventos, error?}`. El `error` va solo a quien lo envió.
